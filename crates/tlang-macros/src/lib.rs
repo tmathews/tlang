@@ -7,7 +7,9 @@
 //! - `#[derive(tlang::Enum)]`: a fieldless Rust enum scripts see as a tl
 //!   `enum`, converted by variant.
 //! - `#[derive(tlang::Sig)]`: a Rust struct scripts see as a `sig`, its
-//!   fields in order. Values cross as copies.
+//!   fields in order. Values cross as copies. A field may name its tl
+//!   default: `#[tl(default = 1.0)]` for a number, bool or string, or
+//!   `#[tl(default_tl = "vec2(x: 1.0)")]` for any tl expression.
 //!
 //! tl names are the Rust names in snake case: `Image` is `image`, `Key::Left`
 //! is `key.left`. Doc comments are copied into the prelude.
@@ -156,9 +158,69 @@ pub fn derive_enum(input: TokenStream) -> TokenStream {
     .into()
 }
 
+/// A field's tl default, from `#[tl(default = 1.0)]` (a literal, written as
+/// tl writes it) or `#[tl(default_tl = "...")]` (tl source as it is).
+fn field_default(field: &syn::Field) -> Result<Option<String>, syn::Error> {
+    let mut out = None;
+    for attr in field.attrs.iter().filter(|a| a.path().is_ident("tl")) {
+        attr.parse_nested_meta(|meta| {
+            let value: syn::Expr = meta.value()?.parse()?;
+            if meta.path.is_ident("default") {
+                out = Some(tl_literal(&value)?);
+            } else if meta.path.is_ident("default_tl") {
+                match &value {
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }) => out = Some(s.value()),
+                    _ => return Err(meta.error("default_tl takes tl source in a string")),
+                }
+            } else {
+                return Err(meta.error("expected `default` or `default_tl`"));
+            }
+            Ok(())
+        })?;
+    }
+    Ok(out)
+}
+
+/// A Rust literal as tl writes it: `1.0`, `-3`, `true`, `"full"`.
+fn tl_literal(e: &syn::Expr) -> Result<String, syn::Error> {
+    match e {
+        syn::Expr::Unary(syn::ExprUnary {
+            op: syn::UnOp::Neg(_),
+            expr,
+            ..
+        }) => Ok(format!("-{}", tl_literal(expr)?)),
+        syn::Expr::Lit(syn::ExprLit { lit, .. }) => match lit {
+            syn::Lit::Int(i) => Ok(i.base10_digits().to_string()),
+            syn::Lit::Float(f) => {
+                let digits = f.base10_digits();
+                Ok(if digits.contains(['.', 'e', 'E']) {
+                    digits.to_string()
+                } else {
+                    format!("{digits}.0")
+                })
+            }
+            syn::Lit::Bool(b) => Ok(b.value.to_string()),
+            syn::Lit::Str(s) => Ok(format!("{:?}", s.value())),
+            _ => Err(syn::Error::new(
+                lit.span(),
+                "a tl default is a number, bool or string; use default_tl for others",
+            )),
+        },
+        _ => Err(syn::Error::new(
+            e.span(),
+            "a tl default is a literal; use default_tl for an expression",
+        )),
+    }
+}
+
 /// A Rust struct as a tl sig, its fields in order. Values cross between
-/// Rust and scripts as copies.
-#[proc_macro_derive(Sig)]
+/// Rust and scripts as copies. A field's `#[tl(default = ...)]` is its
+/// default in tl: a file or construction may leave it out, and text leaves
+/// it out when equal. Keep the Rust `Default` the same.
+#[proc_macro_derive(Sig, attributes(tl))]
 pub fn derive_sig(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let ty = &input.ident;
@@ -185,6 +247,16 @@ pub fn derive_sig(input: TokenStream) -> TokenStream {
     let names: Vec<String> = idents.iter().map(|i| i.to_string()).collect();
     let types: Vec<&Type> = fields.named.iter().map(|f| &f.ty).collect();
     let indices: Vec<usize> = (0..idents.len()).collect();
+    let mut defaults = Vec::new();
+    for f in &fields.named {
+        match field_default(f) {
+            Ok(d) => defaults.push(match d {
+                Some(d) => format!(" = {d}"),
+                None => String::new(),
+            }),
+            Err(e) => return e.to_compile_error().into(),
+        }
+    }
     let name = snake_case(&ty.to_string());
     let header = format!("{}sig {name} {{\n", comment(&docs(&input.attrs)));
     quote! {
@@ -195,11 +267,13 @@ pub fn derive_sig(input: TokenStream) -> TokenStream {
             fn tl_decls(decls: &mut ::tlang::TypeDecls) {
                 #(<#types as ::tlang::TlType>::tl_decls(decls);)*
                 let fields = vec![#((#names.to_string(), <#types as ::tlang::TlType>::tl_name())),*];
+                let defaults: &[&str] = &[#(#defaults),*];
                 let mut source = #header.to_string();
                 // Types in a column, as `tlang fmt` lines them up.
                 let width = fields.iter().map(|(field, _)| field.len()).max().unwrap_or(0);
-                for (field, ty) in &fields {
-                    source.push_str(&format!("\t{field:width$} {ty}\n"));
+                for ((field, ty), default) in fields.iter().zip(defaults) {
+                    let line = format!("{field:width$} {ty}{default}");
+                    source.push_str(&format!("\t{}\n", line.trim_end()));
                 }
                 source.push('}');
                 decls.add(source);

@@ -147,6 +147,25 @@ let (value, warnings) = runtime.vm.from_text(&mut (), &codecs, "anim_info", file
 let info: AnimInfo = runtime.vm.from_script(&value);
 ```
 
+A field can name its default in tl, so a file may leave it out and text
+leaves it out while it's equal:
+
+```rust
+#[derive(tlang::Sig)]
+struct Stamp {
+    piece: String,
+    #[tl(default = 1.0)]
+    scale: f64,
+    #[tl(default_tl = "vec2(x: 1.0, y: 1.0)")]
+    size: Vec2,
+}
+```
+
+`default` takes a number, bool or string, written as tl writes it.
+`default_tl` takes any tl expression, as source. A field without either
+defaults to its type's own default: 0, false, an empty string or list.
+Keep the struct's Rust `Default` the same, since tl doesn't read it.
+
 `load_source` compiles T held in memory. `to_script` turns a Rust value
 into a script value, as a native's return value is turned, and
 `from_script` turns one back.

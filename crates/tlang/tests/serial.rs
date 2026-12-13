@@ -486,3 +486,55 @@ fn host_structs_save_through_their_own_declarations() {
     assert!(warnings.is_empty());
     assert_eq!(vm.from_script::<Sheet>(&back), sheet);
 }
+
+/// A host struct's field can name its tl default: a file may leave it
+/// out, and text leaves it out when it's equal.
+#[test]
+fn host_struct_fields_take_their_defaults() {
+    #[derive(Clone, Debug, PartialEq, tlang::Sig)]
+    struct Stamp {
+        piece: String,
+        #[tl(default = 1.0)]
+        scale: f64,
+        #[tl(default = -1)]
+        layer: i64,
+        #[tl(default = "full")]
+        kind: String,
+        #[tl(default = true)]
+        shown: bool,
+    }
+    use tlang::TlType;
+    let mut decls = tlang::TypeDecls::default();
+    Stamp::tl_decls(&mut decls);
+    assert_eq!(
+        decls.source.join("\n"),
+        "sig stamp {\n\tpiece str\n\tscale float = 1.0\n\tlayer int = -1\n\tkind  str = \"full\"\n\tshown bool = true\n}"
+    );
+    let script = tlang::load_source("stamp.tl", &decls.source.join("\n\n"))
+        .unwrap_or_else(|e| panic!("{}", e.render()));
+    let mut runtime = script
+        .start(Natives::<()>::new())
+        .unwrap_or_else(|e| panic!("{}", e.render()));
+    let vm = &mut runtime.vm;
+    let mut sources = SourceMap::default();
+    let file = sources.add(
+        "stamp.data",
+        "stamp(piece: \"rock\", kind: \"hurt\")".to_string(),
+    );
+    let (value, _) = vm
+        .from_text(&mut (), &Codecs::new(), "stamp", file, &sources)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let stamp: Stamp = vm.from_script(&value);
+    assert_eq!(
+        stamp,
+        Stamp {
+            piece: "rock".into(),
+            scale: 1.0,
+            layer: -1,
+            kind: "hurt".into(),
+            shown: true,
+        }
+    );
+    let text = vm.to_text(&value, &Codecs::new()).unwrap();
+    assert_eq!(text, "stamp(piece: \"rock\", kind: \"hurt\")\n");
+}
