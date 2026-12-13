@@ -1,21 +1,20 @@
-# The T Programming Language
+# The T Scripting Language
 
-T is a small, statically typed scripting language for Rust applications. A
-host program loads a directory of `.tl` scripts, type checks all of it before
-anything runs, and calls into it. The scripts run on a VM, and can be edited
-while the program runs without losing its state.
+T is a small, statically typed scripting language. It's original intent was a
+replacement for Lua and has grown into a general-purpose scripting language. It
+is highly experimental and used primarily in my own projects. It's explores
+various ideas and borrows features from other langauges I enjoy.
 
-Its types are structural: a function that asks for a `mover` takes any value
-with a mover's fields, and types never declare what they conform to. It has
-records, enums, lists and maps, exhaustive `match`, `defer`, functions as
-values, tasks for work the host finishes later, and tests written in the
-language, with no null. A host's natives are ordinary Rust functions, and the
-scripts' declarations of them are generated. The [guide](docs/guide.md)
-covers the language.
+T's main feature is structural typing. Data is built from records called sigs,
+and a function that takes a sig accepts any data with that sig's fields. All
+scripts are type checked before anything runs.
 
-T began as a language for games, but nothing in it is specific to them. It is
-young: the language and its API may still change, and it isn't on crates.io
-yet. Its tools and crates are named `tlang`.
+Being easy to read and write is a high priority of the language. It features
+enums, list, maps, exhaustive match, defer, embedding, functions as values,
+tasks, hot reloading, and no null values.
+
+Read more about T's features in the [guide](docs/guide.md). See a real use case
+in the small game [Icicles](https://github.com/tmathews/icicles-rebirth).
 
 ## Example
 
@@ -91,9 +90,6 @@ while host.running() {
     runtime.call(&mut host, "update", vec![world.clone(), dt])?;
 }
 ```
-
-Icicles: Rebirth, in its own repository, is a complete host: a whole game
-in T, with hot reload.
 
 ## The `tlang` Command
 
