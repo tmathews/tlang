@@ -1,0 +1,23 @@
+error: expected a name, found `=`
+ --> err_recovery.tl:3:6
+  |
+3 |     var = 1
+  |         ^ expected a name
+
+error: expected a name, found `=`
+ --> err_recovery.tl:5:8
+  |
+5 |     const = 3
+  |           ^ expected a name
+
+error: expected a field name, found `1`
+ --> err_recovery.tl:9:2
+  |
+9 |     1 int
+  |     ^ expected a field name
+
+error: expected a parameter name, found `,`
+  --> err_recovery.tl:13:14
+   |
+13 | func b(x int,, y int) {
+   |              ^ expected a parameter name

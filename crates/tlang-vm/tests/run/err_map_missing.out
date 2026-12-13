@@ -1,0 +1,10 @@
+error: no key "zebra" in the map
+ --> err_map_missing.tl:2:9
+  |
+2 |     return m[key]
+  |            ^^^^^^ in `lookup`
+ ...
+6 |     lookup(["a": 1], "zebra")
+  |     ------------------------- `lookup` called from `main`
+  |
+  = note: stack: lookup ← main

@@ -1,0 +1,18 @@
+(func exprs
+  ()
+  (block
+    (call print (- (+ 1 (* 2 3)) (% (/ 4 2) 3)))
+    (call print (|| (&& (< a (+ b 1)) (== c d)) (! e)))
+    (call print (* (+ 1 2) 3))
+    (call print (* (- x) (- y)))
+    (call print (+ (# xs) (# name)))
+    (call print (. (index (. (. a b) c) 1) d))
+    (call print (slice xs 1 (- (# xs) 1)))
+    (call print 1500.0 255 3 1000 "esc\t\"q\"" true false)
+    (call print (list 1 2 3) (list))
+    (call print
+      (call vec2 (x: 1.0) (y: 2.0))
+      (call vec2)
+      (call rect r (x: 0.0)))
+    (call print (call int 3.9) (call float n) (call str (. dir left)))
+    (call print (== (< a b) (< c d)))))

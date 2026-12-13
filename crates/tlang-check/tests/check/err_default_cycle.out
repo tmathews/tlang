@@ -1,0 +1,17 @@
+error: constructing `node` would never finish
+ --> err_default_cycle.tl:4:17
+  |
+4 |     kids  [node] = [node()]
+  |                    ^^^^^^^^ this constructs `node` again
+  |
+  = note: every default is evaluated when a sig is constructed, so a default can't build the sig it belongs to, even inside a list
+  = help: default to an empty list and add elements after construction
+
+error: constructing `a` would never finish
+ --> err_default_cycle.tl:8:10
+  |
+8 |     b [b] = [b()]
+  |             ^^^^^ this constructs `b`, which leads back to `a`
+  |
+  = note: every default is evaluated when a sig is constructed, so a default can't build the sig it belongs to, even inside a list
+  = help: default to an empty list and add elements after construction

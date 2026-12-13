@@ -1,0 +1,11 @@
+[package]
+name = "tlang-vm"
+description = "Typed IR, bytecode compiler and VM for tlang"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tlang-check.workspace = true
+tlang-syntax.workspace = true

@@ -1,0 +1,25 @@
+error: `var` is not allowed at the top level
+ --> err_top_level.tl:1:1
+  |
+1 | var counter = 0
+  | ^^^ there are no mutable globals
+  |
+  = help: use `const`, or keep the state in a sig passed to functions
+
+error: `func` declarations are only allowed at the top level
+ --> err_top_level.tl:4:2
+  |
+4 |     func nested() {}
+  |     ^^^^
+
+error: extern functions have no body
+ --> err_top_level.tl:7:17
+  |
+7 | extern func g() {
+  |                 ^ the host provides this function
+
+error: expected a declaration (`sig`, `enum`, `func`, `const`, `opaque` or `extern`), found `x`
+  --> err_top_level.tl:10:1
+   |
+10 | x = 1
+   | ^ expected a declaration (`sig`, `enum`, `func`, `const`, `opaque` or `extern`)

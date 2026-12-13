@@ -1,0 +1,5 @@
+draw(s str)
+main()
+ui::draw(b ui::button)
+ui::measure(l ui::button)
+ui::measure(l ui::labelled)

@@ -1,0 +1,8 @@
+(sig button (field on_click func(game, button)) (field score func(int) int))
+(func make () func(vec2) float (block (return length)))
+(func use
+  ((b button) (handlers [func(game)]) (g game))
+  (block
+    (call-value (. b on_click) g b)
+    (call-value (index handlers 0) g)
+    (const n (call-value (. b score) 3))))

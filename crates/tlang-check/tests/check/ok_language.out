@@ -1,0 +1,7 @@
+classify(n int)
+find(xs [int], want int)
+forever()
+init()
+label(d dir)
+lists()
+step(p player, dt float)

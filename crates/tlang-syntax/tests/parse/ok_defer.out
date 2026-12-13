@@ -1,0 +1,9 @@
+(func draw_panel
+  ((p panel))
+  (block
+    (call push_clip (. p rect))
+    (defer (block (call pop_clip)))
+    (defer (block (= (. g alpha) saved)))
+    (defer (block (<< log "closed")))
+    (defer
+      (block (call pop_transform) (if ((. p dirty) (block (call redraw p))))))))

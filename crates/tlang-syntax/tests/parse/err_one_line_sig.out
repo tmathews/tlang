@@ -1,0 +1,19 @@
+error: expected end of line after `{`, found `x`
+ --> err_one_line_sig.tl:1:12
+  |
+1 | sig vec2 { x float  y float }
+  |            ^ expected end of line after `{`
+  |
+  = note: sig fields go one per line:
+        sig vec2 {
+            x float
+            y float
+        }
+
+error: expected end of line after field, found `b`
+ --> err_one_line_sig.tl:8:9
+  |
+8 |     a int  b int
+  |            ^ expected end of line after field
+  |
+  = note: sig fields go one per line

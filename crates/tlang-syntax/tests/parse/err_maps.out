@@ -1,0 +1,11 @@
+error: a literal can't mix list items and `key: value` map entries
+ --> err_maps.tl:1:15
+  |
+1 | const A = [1, "b": 2]
+  |               ^^^ expected a value, like the first
+
+error: a literal can't mix list items and `key: value` map entries
+ --> err_maps.tl:2:20
+  |
+2 | const B = ["a": 1, 2]
+  |                    ^ expected `key: value`, like the first

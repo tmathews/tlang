@@ -1,0 +1,42 @@
+error: match doesn't handle `dir.idle`, `dir.right`
+ --> err_match.tl:4:8
+  |
+4 |     match d {
+  |           ^
+  |
+  = help: add the missing arms, or a `_` arm
+
+error: this value is already matched
+ --> err_match.tl:8:13
+  |
+8 |         dir.left, dir.left {}
+  |         -------- matched here first
+  |                   ^^^^^^^^
+
+error: unreachable match arm
+  --> err_match.tl:10:3
+   |
+ 9 |         _ {}
+   |         - `_` above already matches everything
+10 |         dir.idle {}
+   |         ^^^^^^^^^^^
+
+error: matching on `int` needs a `_` arm
+  --> err_match.tl:12:8
+   |
+12 |     match n {
+   |           ^
+   |
+   = note: only enums can be matched exhaustively
+
+error: invalid match pattern
+  --> err_match.tl:17:3
+   |
+17 |         1 {}
+   |         ^ expected a `str` literal
+
+error: can't match on `float`
+  --> err_match.tl:20:8
+   |
+20 |     match v {
+   |           ^ only enums, `int` and `str` can be matched

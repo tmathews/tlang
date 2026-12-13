@@ -1,0 +1,44 @@
+error: there's no namespace `gui`
+ --> err_namespaces/main.tl:2:2
+  |
+2 |     gui::draw()
+  |     ^^^^^^^^^
+
+error: `ui` has no function `drwa`
+ --> err_namespaces/main.tl:3:2
+  |
+3 |     ui::drwa()
+  |     ^^^^^^^^
+  |
+  = help: did you mean `draw`?
+
+error: `ui` has no name `missing_const`
+ --> err_namespaces/main.tl:4:12
+  |
+4 |     const c = ui::missing_const
+  |               ^^^^^^^^^^^^^^^^^
+
+error: `ui` has no type `buton`
+ --> err_namespaces/main.tl:5:10
+  |
+5 |     const b ui::buton = ui::button()
+  |             ^^^^^^^^^
+  |
+  = help: did you mean `button`?
+
+error: unknown function `hidden`
+ --> err_namespaces/main.tl:6:2
+  |
+6 |     hidden()
+  |     ^^^^^^
+  |
+  = help: it's in a namespace; write `ui::hidden`
+
+error: name `ui::draw` is declared twice
+  --> err_namespaces/ui.tl:10:6
+   |
+ 7 | func draw() {
+   |      ---- first declared here
+  ...
+10 | func draw() {
+   |      ^^^^

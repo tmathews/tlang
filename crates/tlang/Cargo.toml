@@ -1,0 +1,18 @@
+[package]
+name = "tlang"
+description = "Embed tlang in a Rust host: load, check and run .tl scripts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tlang-syntax.workspace = true
+tlang-check.workspace = true
+tlang-vm.workspace = true
+tlang-macros.workspace = true
+libc = "0.2"
+
+[dev-dependencies]
+tlang-syntax.workspace = true
+tlang-check.workspace = true

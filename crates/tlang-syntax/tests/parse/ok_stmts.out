@@ -1,0 +1,38 @@
+(func stmts
+  ((g game) (xs [int]))
+  int
+  (block
+    (var x 0)
+    (var y float 1.0)
+    (const p (call vec2))
+    (= x 1)
+    (+= x 1)
+    (-= x 1)
+    (*= x 2)
+    (/= x 2)
+    (%= x 2)
+    (= (. p x) 2.0)
+    (= (index xs 0) 5)
+    (<< xs 4)
+    (<< x (index xs 0))
+    (<< (index xs 2) 9)
+    (<< xs ys)
+    (if
+      ((< x 1) (block (return 1)))
+      ((< x 2) (block (return 2)))
+      (else (block (= x 3))))
+    (if (done (block (return 0))))
+    (for (block (break)))
+    (for (while (< x 10)) (block (+= x 1) (continue)))
+    (for (range _ 0 10) (block))
+    (for (each v xs) (block))
+    (for (each i v xs) (block))
+    (match
+      (. g facing)
+      (arm ((. dir left)) (block (-= x 1)))
+      (arm ((. dir right)) (block (+= x 1)))
+      (arm ((. dir idle)) (block)))
+    (match x
+      (arm (0 1) (block (call print "small")))
+      (arm _ (block (call print "big"))))
+    (return)))

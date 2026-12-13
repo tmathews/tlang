@@ -1,0 +1,10 @@
+error: can't change a constant list or map
+ --> err_map_frozen.tl:4:2
+  |
+4 |     m["b"] = 2
+  |     ^^^^^^ in `set`
+ ...
+8 |     set(LIMITS)
+  |     ----------- `set` called from `main`
+  |
+  = note: stack: set ← main

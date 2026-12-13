@@ -1,0 +1,69 @@
+error: can't assign to `p`
+ --> err_mutability.tl:9:2
+  |
+8 | func mutate(p vec2, xs [int]) {
+  |             - declared here
+9 |     p = vec2()
+  |     ^ `p` is a parameter
+
+error: can't assign to `c`
+  --> err_mutability.tl:12:2
+   |
+11 |     const c = 1
+   |           - declared here
+12 |     c = 2
+   |     ^ `c` is a `const`
+   |
+   = help: declare it with `var c` to allow reassigning
+
+error: can't assign to `i`
+  --> err_mutability.tl:14:3
+   |
+13 |     for i in 0..3 {
+   |         - declared here
+14 |         i = 5
+   |         ^ `i` is a loop variable
+
+error: can't change constant `LIMITS`
+  --> err_mutability.tl:16:2
+   |
+16 |     LIMITS << 4
+   |     ^^^^^^ constant lists and maps are frozen
+
+error: can't change constant `LIMITS`
+  --> err_mutability.tl:17:2
+   |
+17 |     LIMITS[0] = 9
+   |     ^^^^^^^^^ constants can't be modified
+
+error: can't change constant `LIMITS`
+  --> err_mutability.tl:19:7
+   |
+19 |     n << LIMITS[0]
+   |          ^^^^^^ constant lists and maps are frozen
+
+error: mismatched types
+  --> err_mutability.tl:20:8
+   |
+20 |     xs << "nope"
+   |     -- this is `[int]`
+   |           ^^^^^^ found `str`
+   |
+   = note: `<<` into `[int]` takes an element (`int`) or another `[int]` to append
+
+error: `<<` needs a list on one side
+  --> err_mutability.tl:21:2
+   |
+21 |     n << 5
+   |     ^ this is `int`
+   |
+   = note: `xs << v` pushes onto a list; `v << xs[i]` removes an element into `v`
+
+error: mismatched types
+  --> err_mutability.tl:22:8
+   |
+22 |     xs << 1.5
+   |     -- this is `[int]`
+   |           ^^^ found `float`
+   |
+   = note: `<<` into `[int]` takes an element (`int`) or another `[int]` to append

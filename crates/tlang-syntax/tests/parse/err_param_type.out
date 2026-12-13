@@ -1,0 +1,7 @@
+error: expected a type, found `)`
+ --> err_param_type.tl:2:18
+  |
+2 | func ball_reset(w) {
+  |                  ^ expected a type
+  |
+  = help: parameters need a type: `w int`

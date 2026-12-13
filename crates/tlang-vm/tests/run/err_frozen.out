@@ -1,0 +1,10 @@
+error: can't change a constant list or map
+ --> err_frozen.tl:4:2
+  |
+4 |     xs << 4
+  |     ^^ in `grow`
+ ...
+8 |     grow(LIMITS)
+  |     ------------ `grow` called from `main`
+  |
+  = note: stack: grow ← main

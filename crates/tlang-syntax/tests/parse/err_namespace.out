@@ -1,0 +1,15 @@
+error: the `namespace` line must come before any declaration
+ --> err_namespace.tl:4:1
+  |
+4 | namespace late
+  | ^^^^^^^^^
+  |
+  = note: a file is in one namespace, named on its first line
+
+error: namespaces are one level deep
+ --> err_namespace.tl:7:2
+  |
+7 |     a::b::c(1)
+  |     ^^^^^^
+  |
+  = note: a name is `name`, `ns::name`, or `::name` for the root

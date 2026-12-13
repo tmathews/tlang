@@ -1,0 +1,105 @@
+error: `add` takes 2 arguments but 1 was given
+  --> err_calls.tl:17:2
+   |
+12 | func add(a int, b int) int {
+   |      --- defined here
+  ...
+17 |     add(1)
+   |     ^^^
+
+error: `add` takes 2 arguments but 3 were given
+  --> err_calls.tl:18:2
+   |
+12 | func add(a int, b int) int {
+   |      --- defined here
+  ...
+18 |     add(1, 2, 3)
+   |     ^^^
+
+error: function arguments can't be named
+  --> err_calls.tl:19:6
+   |
+19 |     add(a: 1, b: 2)
+   |         ^ only sig construction uses names
+
+error: function arguments can't be named
+  --> err_calls.tl:19:12
+   |
+19 |     add(a: 1, b: 2)
+   |               ^ only sig construction uses names
+
+error: unknown function `pritn`
+  --> err_calls.tl:20:2
+   |
+20 |     pritn("x")
+   |     ^^^^^
+   |
+   = help: did you mean `print`?
+
+error: `v` is a variable, not a function
+  --> err_calls.tl:21:2
+   |
+21 |     v(1)
+   |     ^
+
+error: `MAX` is a constant, not a function
+  --> err_calls.tl:22:2
+   |
+22 |     MAX(1)
+   |     ^^^
+
+error: enum `dir` can't be called
+  --> err_calls.tl:23:2
+   |
+23 |     dir(1)
+   |     ^^^
+   |
+   = help: use a variant: `dir.up`
+
+error: mismatched types
+  --> err_calls.tl:24:8
+   |
+24 |     print(add)
+   |           ^^^ expected `str`, found `func(int, int) int`
+
+error: `vec2` is a type, not a value
+  --> err_calls.tl:25:8
+   |
+25 |     print(vec2)
+   |           ^^^^
+   |
+   = help: construct one with `vec2(...)`
+
+error: `dir` is an enum, not a value
+  --> err_calls.tl:26:8
+   |
+26 |     print(dir)
+   |           ^^^
+   |
+   = help: use one of its variants, like `dir.up`
+
+error: `int(...)` converts exactly one value
+  --> err_calls.tl:27:2
+   |
+27 |     int(1, 2)
+   |     ^^^^^^^^^
+
+error: there is no conversion to `bool`
+  --> err_calls.tl:28:2
+   |
+28 |     bool(1)
+   |     ^^^^
+   |
+   = help: compare instead, e.g. `x != 0`
+
+error: can't convert `str` to `int`
+  --> err_calls.tl:29:6
+   |
+29 |     int("5")
+   |         ^^^
+
+error: `dir` has no variant `sideways`
+  --> err_calls.tl:30:16
+   |
+30 |     const x = dir.sideways
+   |                   ^^^^^^^^

@@ -1,0 +1,14 @@
+error: `particle` can't be passed to `reset`
+  --> err_func_value_instance.tl:32:10
+   |
+27 |     d.pos = pos2()
+   |             ------ in `reset`, mismatched types: expected `pos3`, found `pos2`
+  ...
+31 |     const e = effect(apply: reset)
+   |                             ----- `reset` becomes a `func(drawable)` here
+32 |     e.apply(p)
+   |             ^ `p` is `particle`
+   |
+   = note: `reset` was checked with `d` as `particle`
+   = note: `reset` is stored as a `func(drawable)`: a call through any `func(drawable)` may run it, so it must accept what each such call passes
+   = note: sig types must match exactly here; structural matching only happens at function parameters

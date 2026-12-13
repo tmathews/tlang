@@ -1,0 +1,5 @@
+error: slice 2..1 is out of bounds for a list of length 3
+ --> err_slice.tl:3:11
+  |
+3 |     var ys = xs[2..1]
+  |              ^^^^^^^^ in `main`

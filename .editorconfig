@@ -1,0 +1,11 @@
+root = true
+
+# Tabs indent, spaces align
+[*.tl]
+indent_style = tab
+indent_size = tab
+tab_width = 4
+
+# Shows the ```tl examples' tabs at 4 wide on GitHub
+[*.md]
+tab_width = 4

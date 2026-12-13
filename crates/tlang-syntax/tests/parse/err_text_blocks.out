@@ -1,0 +1,32 @@
+error: text after the opening `"""`
+ --> err_text_blocks.tl:1:15
+  |
+1 | const A = """ hello
+  |               ^^^^^
+  |
+  = note: the text starts on the line after `"""`
+  = help: for one line, use "..."
+
+error: line is indented less than the closing `"""`
+ --> err_text_blocks.tl:6:1
+  |
+6 |       less
+  | ^^^^^^
+  |
+  = note: the closing `"""`'s indentation is removed from every line, so each line must start with it
+
+error: tl doesn't use backticks
+ --> err_text_blocks.tl:8:11
+  |
+8 | const C = `old`
+  |           ^^^^^
+  |
+  = help: use double quotes: "...", or a `"""` block for raw text
+
+error: unterminated text block
+ --> err_text_blocks.tl:9:11
+  |
+9 | const D = """
+  |           ^^^ this block is never closed
+  |
+  = note: close it with `"""` on a line of its own

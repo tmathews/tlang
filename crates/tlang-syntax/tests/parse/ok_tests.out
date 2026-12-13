@@ -1,0 +1,7 @@
+(func add ((a int) (b int)) int (block (return (+ a b))))
+(test "add adds"
+  (block
+    (assert (== (call add 1 2) 3))
+    (if
+      ((!= (call add 2 2) 4)
+        (block (fail (+ "2 + 2 is " (call str (call add 2 2)))))))))

@@ -1,0 +1,8 @@
+error: `particle` does not satisfy `body`
+  --> err_width.tl:22:7
+   |
+17 | func fall(b body, dt float) {
+   |             ---- `fall` expects `b body`
+  ...
+22 |     fall(p, 0.016)
+   |          ^ `particle` is missing field `size vec2`

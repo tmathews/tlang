@@ -1,0 +1,23 @@
+error: constants and default values can't call functions
+ --> err_const_context.tl:7:11
+  |
+7 | const A = helper()
+  |           ^^^^^^^^
+
+error: constants and default values can't call functions
+ --> err_const_context.tl:8:11
+  |
+8 | const B = rand()
+  |           ^^^^^^
+
+error: constants and default values can't call functions
+  --> err_const_context.tl:11:10
+   |
+11 |     a int = helper()
+   |             ^^^^^^^^
+
+error: mismatched types
+  --> err_const_context.tl:12:10
+   |
+12 |     b int = "text"
+   |             ^^^^^^ expected `int`, found `str`

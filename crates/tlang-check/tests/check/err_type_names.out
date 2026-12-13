@@ -1,0 +1,80 @@
+error: `T` must stand for a sig, and `int` isn't one
+  --> err_type_names.tl:35:20
+   |
+35 | func bad_bound(n T int) {
+   |                    ^^^
+   |
+   = note: a type name stands for whatever sig came in that satisfies its bound
+
+error: `vec2` is already a type
+  --> err_type_names.tl:38:14
+   |
+38 | func taken(v vec2 body) {
+   |              ^^^^ a type name must be new
+   |
+   = help: pick another name, like `T body`
+
+error: type name `T` is declared twice
+  --> err_type_names.tl:41:24
+   |
+41 | func twice(a T body, b T body) {
+   |              - first declared here
+   |                        ^
+
+error: `T body` can't name a type here
+  --> err_type_names.tl:44:19
+   |
+44 | func late(a body) T body {
+   |                   ^^^^^^
+   |
+   = note: type names are introduced in a function's parameters, and used after: `func f(x T body) T`
+
+error: `T body` can't name a type here
+  --> err_type_names.tl:48:22
+   |
+48 | extern func native(b T body)
+   |                      ^^^^^^
+   |
+   = note: type names are introduced in a function's parameters, and used after: `func f(x T body) T`
+
+error: a function type can't use a type name
+  --> err_type_names.tl:50:29
+   |
+50 | func apply(x T body, f func(T)) {
+   |                             ^
+   |
+   = note: a function value has one type, but a type name follows each call's arguments
+   = help: write the sig it must satisfy instead
+
+error: `T` can't be both `icicle` and `hero`
+  --> err_type_names.tl:55:14
+   |
+55 |     swap_pos(i, h)
+   |              - this makes `T` `icicle`
+   |                 ^
+   |
+   = note: `swap_pos` takes the same sig for every `T`
+
+error: `lowest` can't be a function value
+  --> err_type_names.tl:56:12
+   |
+26 | func lowest(xs [T body]) T {
+   |                 - `T` stands for the sig each call passes
+  ...
+56 |     const f = lowest
+   |               ^^^^^^
+   |
+   = note: a function value has one type, but this function's types follow its arguments
+   = help: use a function with plain parameters, like `x body`
+
+error: `[icicle]` can't be passed to `first_copy`
+  --> err_type_names.tl:57:13
+   |
+32 |     return body(xs[0])
+   |            ----------- in `first_copy`, mismatched types: expected `icicle`, found `body`
+  ...
+57 |     first_copy(is)
+   |                ^^ `is` is `[icicle]`
+   |
+   = note: `first_copy` was checked with `xs` as `[icicle]`
+   = note: sig types must match exactly here; structural matching only happens at function parameters

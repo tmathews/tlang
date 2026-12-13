@@ -1,0 +1,23 @@
+error: float literals need digits after `.`
+ --> err_numbers.tl:1:11
+  |
+1 | const A = 1.
+  |           ^^ write `1.0`
+
+error: float literals need a digit before `.`
+ --> err_numbers.tl:2:11
+  |
+2 | const B = .5
+  |           ^^ write `0.5`
+
+error: invalid character in number literal
+ --> err_numbers.tl:3:13
+  |
+3 | const C = 12abc
+  |             ^^^
+
+error: integer literal is too large
+ --> err_numbers.tl:4:11
+  |
+4 | const D = 99999999999999999999
+  |           ^^^^^^^^^^^^^^^^^^^^ the largest int is 9223372036854775807

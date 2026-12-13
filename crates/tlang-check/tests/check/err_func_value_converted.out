@@ -1,0 +1,15 @@
+error: `particle` can't be passed to `reset`
+  --> err_func_value_converted.tl:33:9
+   |
+27 |     d.pos = pos2()
+   |             ------ in `reset`, mismatched types: expected `pos3`, found `pos2`
+  ...
+31 |     var f func(drawable) = reset
+   |                            ----- `reset` becomes a `func(drawable)` here
+  ...
+33 |     h.each(p)
+   |            ^ `p` is `particle`
+   |
+   = note: `reset` was checked with `d` as `particle`
+   = note: `reset` is stored as a `func(drawable)`, and `func(drawable)` values are used as `func(particle)`: a call through any `func(particle)` may run it, so it must accept what each such call passes
+   = note: sig types must match exactly here; structural matching only happens at function parameters

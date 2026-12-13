@@ -1,0 +1,5 @@
+error: integer overflow: -9223372036854775808 - 1
+ --> err_overflow_sub.tl:4:3
+  |
+4 |         n -= 1
+  |         ^ in `main`

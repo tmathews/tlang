@@ -1,0 +1,9 @@
+active(xs [icicle]) [icicle]
+by_name(m [str: body], name str) body
+by_name(m [str: hero], name str) hero
+lowest(xs [body]) body
+lowest(xs [hero]) hero
+lowest(xs [icicle]) icicle
+swap_pos(a body, b body)
+swap_pos(a icicle, b icicle)
+update(icicles [icicle], h hero, named [str: hero])

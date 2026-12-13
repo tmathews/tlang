@@ -1,0 +1,7 @@
+error: expected a type, found end of line
+ --> err_field_type.tl:3:3
+  |
+3 |     y
+  |      ^ expected a type
+  |
+  = help: fields need a type: `y int`

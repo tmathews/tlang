@@ -1,0 +1,135 @@
+id = "r320f3sfp108daarwt4sdzm80w"
+kind = "todo"
+title = "Script threads and shared memory: run and mutex"
+description = """
+The design for tasks' second milestone, moved here from the docs, which now describe only what is built. Tasks from the host (task, ready, get) are done; this adds script threads.
+
+Rules carried from the first milestone: a failure anywhere stops everything; scripts can't tell a host task from a script one; the author decides when to wait; shared memory touched outside a mutex block is a load error, not a race.
+
+Keywords to add: run (two checker tests define func run; rename them) and mutex.
+
+## Milestone 2: script threads and shared memory
+
+### `run`
+
+```tl
+const path = run find_path(g.map, a, b) // task [vec2]
+run autosave(g)                         // result dropped; it still runs
+```
+
+`run f(args)` starts `f` on another thread and gives a task for its return
+value. Arguments match parameters exactly as in a call, so sigs and lists
+are **shared** with the new thread, not copied.
+
+There are no globals and no closures, so the only memory a job can share is
+what is reachable from its arguments. Everything the analysis below needs to
+know starts at the `run` sites.
+
+### `mutex`
+
+```tl
+mutex {
+\tg.score += points
+\tg.events << ev
+}
+```
+
+A `mutex` block runs with exclusive access to the shared memory it touches.
+The block names no lock. The compiler works out which locks it needs.
+
+The checker, which already sees the whole program, does three things:
+
+1. **Finds what is shared.** A value is shared if more than one thread can
+   reach it: it was passed to `run`, or is reachable from something that
+   was, and the starting thread still holds it.
+2. **Rejects unprotected access.** Reading or writing a shared value outside
+   a `mutex` block is a load error, reported at the access with the `run`
+   that shared it.
+3. **Chooses the locks.** One lock per shared root (the object passed to
+   `run`), taken in a fixed order so two blocks can never deadlock. This is
+   coarse on purpose: it is predictable and cheap to reason about. Finer
+   locks can follow if profiling asks for them.
+
+What the compiler can't do is decide how big a block should be. Two
+separate blocks that should have been one (check, then act) are each safe
+and together wrong.
+
+- `get` inside a `mutex` block is a load error. The task being waited on may
+  need the lock the block holds, and a block that waits on disk or network
+  stalls every other job.
+
+### Reference counts
+
+Values are reference counted, and the counts are not thread safe. Copying a
+reference on a second thread writes the count, so even read-only sharing is
+a race today. Shared values need counts that are safe across threads, and
+unshared values should keep the fast ones. The sharing analysis is what
+tells them apart. The cycle collector needs the same care.
+
+This is the main cost of the milestone and should be measured against the
+benchmarks before anything else is built on it.
+
+### The host between ticks
+
+Jobs outlive the tick that started them: `update` can return while a save
+is still writing. The script and the host each choose what to do about it.
+
+- A script that wants a job finished before the frame ends does `get` on it
+  before returning. One that doesn't keeps the task and polls `ready`.
+- A host that wants a quiet state calls "wait for all tasks".
+- A host that reads a shared value while jobs run (to draw it) reads it
+  through a runtime call that takes the same locks a `mutex` block would.
+  For shared values that is the only way in. Unshared values are read as
+  they are now.
+
+### Failure and stopping
+
+Threads can't be stopped from outside. Each job checks a stop flag at safe
+points (loop back-edges and calls) and stops itself there.
+
+- A runtime error in any job raises the flag. Every other job finishes the
+  `mutex` block it is in, if any, and stops. The host gets the error, with
+  the `run` site in the stack trace.
+- After an error the jobs are gone. A task still held in the state was
+  cancelled, and `get` on it is a runtime error, so a program holding one
+  restarts from a fresh `init` instead of resuming.
+- A restart cancels every job. A hot reload happens between frames with no
+  job running: the host waits for them first, or cancels them.
+
+### Stopping a job on purpose
+
+There is no `cancel`. A job that should be stoppable shares a flag with
+whoever stops it:
+
+```tl
+mutex { w.stop = true } // the thread that wants it stopped
+
+for chunk in chunks {   // the job
+\tmutex {
+\t\tif w.stop { return }
+\t}
+\tbake(chunk)
+}
+```
+
+The job returns normally, so its task is done, not cancelled, and it leaves
+its data in a state the author chose. A `cancel` would stop it at an
+arbitrary safe point instead, with its work half finished.
+
+---
+
+## Open questions
+
+- **Deep copy.** Copy construction is shallow, so `game(g)` still shares its
+  nested sigs and lists. A deep copy would let a job take a snapshot and
+  share nothing, which is all a background save needs. Tracked as todo
+  #0s65.
+- **Reloading with script jobs.** Whether a host usually waits or cancels,
+  and what a reload reports when it cancelled something.
+- **The cost of the stop flag.** The VM avoids per-instruction dispatch;
+  checks at back-edges and calls need measuring."""
+author = "Claude Opus 5.5 (agent) <noreply@anthropic.com>"
+severity = 3
+state = "open"
+created_at = "2026-12-12T22:24:47.906943407Z"
+updated_at = "2026-12-12T22:24:47.906975698Z"

@@ -1,0 +1,12 @@
+start
+body
+error: division by zero
+  --> err_defer.tl:5:33
+   |
+ 5 |     defer print("100 / n = " + str(100 / n))
+   |                                    ^^^^^^^ in `check`
+  ...
+10 |     check(0)
+   |     -------- `check` called from `main`
+   |
+   = note: stack: check ← main

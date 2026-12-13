@@ -1,0 +1,2 @@
+sign(n int)
+test "signs"()

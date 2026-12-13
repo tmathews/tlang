@@ -1,0 +1,107 @@
+id = "67w4ffxh616vn7cfqc9e97gy28"
+kind = "todo"
+title = "Mods: one sandboxed VM per mod"
+description = """
+The design for mods, moved here from the docs, which now describe only what is built. Nothing of it is built yet.
+
+Status: **a design**. Nothing on this page is built. It records how mods
+fit what tlang already has, and what is missing.
+
+A **mod** is a script directory a player or modder adds to a game: new
+enemies, a different HUD, a rule change. The game loads it next to its own
+scripts, gives it some of its natives, and calls into it.
+
+## One VM per mod
+
+Each mod is its own program in its own `Vm`. That is the sandbox, and most
+of it exists today:
+
+- **Nothing is shared by accident.** There are no globals and no closures,
+  so a program's state is only what the host holds and hands it. A mod
+  can't reach another mod's state, or the game's, unless the host passes
+  it in.
+- **Values know their VM.** Every sig is stamped with the id of the VM that
+  made it, and `Vm::call` refuses a sig from another VM. One mod's objects
+  can't be handed to another as they are.
+- **Capabilities are natives.** A mod can only do what its `extern func`s
+  are bound to. The host builds each mod's `Natives` itself, and a mod that
+  declares an extern it wasn't given fails at `Vm::new`: it doesn't load,
+  rather than failing when it first calls it. Natives are closures, so each
+  mod's set can capture its id and what it's allowed to touch:
+
+  ```rust
+  let mut natives = base_natives();          // drawing, maths, logging
+  if manifest.allows("spawn") {
+  \tlet id = mod_id;
+  \tnatives.add("spawn_enemy", move |world: &mut World, args| {
+  \t\tworld.spawn_for(id, args)
+  \t});
+  }
+  ```
+
+- **Mods reload on their own.** Reloading one mod's VM migrates that mod's
+  roots and nothing else (see [hot-reload.md](hot-reload.md)). The game and
+  the other mods never notice.
+
+## Talking across sandboxes
+
+Only through the host. A mod calls a native (`send(target, msg)`), and the
+host turns the value into Rust and builds it again in the target VM:
+
+```
+mod A                    host                     mod B
+send("b", ping{n: 3}) →  Ping { n: 3 }  →  vm_b.call("on_message", [ping{n: 3}])
+```
+
+The value is **copied** at the boundary, so neither side ever holds the
+other's objects. A `#[derive(tlang::Sig)]` struct already does this: it is
+a Rust copy of a sig, made from one VM's value and turned into another's.
+
+The shared types (`ping` above) are declared in each mod that uses them.
+Sigs match by name and structure, like the host's own sigs, so a mod
+doesn't need the other mod's source to talk to it. The host's
+`#[derive(Sig)]` declaration is the contract.
+
+This is the same shape as a deep copy (todo #0s65): copy a graph, share
+nothing. The two should share their code.
+
+## What's missing
+
+1. **A budget for a call.** A mod that loops forever hangs the game. Script
+   jobs need stop flags checked at safe points (back-edges and calls, see
+   [tasks.md](tasks.md)). A per-call instruction budget would check at the
+   same points, and running out would be a runtime error in that mod.
+2. **A runtime over many VMs.** `Runtime<H>` holds one program. A mod host
+   works with `Vm<H>` directly today, or with a new type that owns a set of
+   VMs and reloads each as its directory changes.
+3. **Load-time checks for the host's own calls.** A mod's state is often
+   several values called in several ways, not one `init`/`update` pair.
+   `Runtime::reload_roots` already carries any set of roots over (see
+   [hot-reload.md](hot-reload.md)), but only `Entry` checks at load time
+   that the functions the host calls exist with the right parameters. A
+   check that takes any list of names and signatures would cover mods.
+4. **Values that cross without the host spelling them out.** Today the host
+   writes a Rust struct for every type that crosses. A generic copy from
+   one VM's value to another's, matching sigs by name the way migration
+   does, would let a host pass anything both sides declare.
+
+## Open questions
+
+- **What a mod's runtime error stops.** A failure stops everything (see
+  [tasks.md](tasks.md)). For a mod, "everything" most naturally means that
+  mod's program: `Vm::call` already returns the error to the host, which
+  stops calling that VM and reports it. Nothing recovers inside the mod.
+  Is that the rule, or should a failing mod stop the game?
+- **Copies or shared values.** Copying at the boundary is simple and safe,
+  but a large shared world (a level both the game and its mods read) would
+  be copied on every call. A read-only, frozen value that several VMs can
+  hold is possible, but VM stamps and reference counts would have to allow
+  it.
+- **Mods on other threads.** Separate VMs share nothing, so each mod could
+  run on its own thread. Whether that's worth it depends on milestone 2 of
+  [tasks.md](tasks.md)."""
+author = "Claude Opus 5.5 (agent) <noreply@anthropic.com>"
+severity = 4
+state = "open"
+created_at = "2026-12-12T22:24:47.909582171Z"
+updated_at = "2026-12-12T22:24:47.909626505Z"

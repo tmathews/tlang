@@ -1,0 +1,73 @@
+error: mismatched types
+ --> err_types.tl:9:20
+  |
+9 |     var speed float = 4
+  |                       ^ expected `float`, found `int`
+  |
+  = help: float literals need a `.`: `4.0`
+
+error: mismatched types
+  --> err_types.tl:10:8
+   |
+10 |     v.x = count
+   |           ^^^^^ expected `float`, found `int`
+   |
+   = help: to convert, use `float(...)`
+
+error: can't use `+` on `str` and `int`
+  --> err_types.tl:11:8
+   |
+11 |     print("count: " + count)
+   |           ^^^^^^^^^^^^^^^^^
+   |
+   = help: convert the other side with `str(...)`
+
+error: condition must be a `bool`
+  --> err_types.tl:12:5
+   |
+12 |     if count {
+   |        ^^^^^ this is `int`
+   |
+   = help: compare explicitly, e.g. `x != 0`
+
+error: `vec2` has no field `z`
+  --> err_types.tl:15:14
+   |
+15 |     print(str(v.z))
+   |                 ^
+
+error: unknown name `cuont`
+  --> err_types.tl:16:12
+   |
+16 |     print(str(cuont))
+   |               ^^^^^
+   |
+   = help: did you mean `count`?
+
+error: can't use `+` on `float` and `int`
+  --> err_types.tl:17:16
+   |
+17 |     const total = v.x + count
+   |                   ^^^^^^^^^^^
+   |
+   = help: convert one side with `float(...)` or `int(...)`
+
+error: can't tell the type of an empty list
+  --> err_types.tl:18:14
+   |
+18 |     var empty = []
+   |                 ^^
+   |
+   = help: give the variable a type: `var xs [int] = []`
+
+error: `-` needs a number
+  --> err_types.tl:19:12
+   |
+19 |     print(str(-true))
+   |               ^^^^^ this is `bool`
+
+error: `#` needs a list, a map or `str`
+  --> err_types.tl:20:12
+   |
+20 |     print(str(#count))
+   |               ^^^^^^ this is `int`

@@ -1,0 +1,8 @@
+error: mismatched types
+ --> err_nested_insert.tl:3:13
+  |
+3 |     grid[1] << 4
+  |                ^ expected `[int]`, found `int`
+  |
+  = note: `grid[i] << v` inserts `v` into `grid` before index `i`; it doesn't push into `grid[i]`
+  = help: to push into the inner list, name it first: `const row = grid[i]` then `row << v`

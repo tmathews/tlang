@@ -1,0 +1,55 @@
+error: `<<` can't insert into a map
+ --> err_maps.tl:7:2
+  |
+7 |     m["a"] << 1
+  |     ^^^^^^
+  |
+  = help: set the key instead: `m[k] = v`
+
+error: a loop over a map names the key and the value
+ --> err_maps.tl:8:6
+  |
+8 |     for v in m {
+  |         ^
+  |
+  = help: `for key, v in ...`
+
+error: maps can't be sliced
+  --> err_maps.tl:10:12
+   |
+10 |     const s = m[0..1]
+   |               ^ this is `[str: int]`
+
+error: mismatched types
+  --> err_maps.tl:11:14
+   |
+11 |     const n = m[1]
+   |                 ^ expected `str`, found `int`
+
+error: `in` needs a list or a map on the right
+  --> err_maps.tl:12:10
+   |
+12 |     if 3 in 4 {
+   |             ^ this is `int`
+
+error: can't tell the type of an empty map
+  --> err_maps.tl:14:14
+   |
+14 |     var empty = [:]
+   |                 ^^^
+   |
+   = help: give the variable a type: `var m [str: int] = [:]`
+
+error: mismatched types
+  --> err_maps.tl:15:28
+   |
+15 |     var mixed = ["a": 1, "b": "two"]
+   |                               ^^^^^ expected `int`, found `str`
+
+error: `float` can't key a map
+  --> err_maps.tl:16:13
+   |
+16 |     var bad = [1.5: 1]
+   |                ^^^
+   |
+   = note: map keys are `int`, `str`, `bool` or an enum

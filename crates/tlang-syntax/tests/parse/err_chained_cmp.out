@@ -1,0 +1,7 @@
+error: comparison operators can't be chained
+ --> err_chained_cmp.tl:2:11
+  |
+2 |     if a < b < c {
+  |          -   ^
+  |
+  = help: split it with `&&`: `a < b && b < c`

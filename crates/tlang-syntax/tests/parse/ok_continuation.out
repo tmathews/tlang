@@ -1,0 +1,7 @@
+(func lines
+  ()
+  (block
+    (const ok (&& (< a b) (< c d)))
+    (call sprite_draw s x y)
+    (var xs (list 1 2))
+    (var total (+ (+ 1 2) 3))))

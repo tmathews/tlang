@@ -1,0 +1,14 @@
+5
+error: division by zero
+  --> err_division.tl:4:9
+   |
+ 4 |     return a / b
+   |            ^^^^^ in `ratio`
+  ...
+ 8 |     return ratio(total, count)
+   |            ------------------- `ratio` called from `average`
+  ...
+13 |     print(str(average(10, 0)))
+   |               -------------- `average` called from `main`
+   |
+   = note: stack: ratio ← average ← main

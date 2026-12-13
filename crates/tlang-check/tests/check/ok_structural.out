@@ -1,0 +1,6 @@
+draw(d drawable)
+draw(d hero)
+draw(d icicle)
+draw_twice(d drawable)
+draw_twice(d icicle)
+frame(h hero, icicles [icicle])

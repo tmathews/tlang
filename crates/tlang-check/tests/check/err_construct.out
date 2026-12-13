@@ -1,0 +1,65 @@
+error: missing field `sprite sprite` in `hero`
+  --> err_construct.tl:19:10
+   |
+19 |     var a = hero()
+   |             ^^^^^^
+   |
+   = note: fields with no default value must be given when constructing
+
+error: mismatched types
+  --> err_construct.tl:20:30
+   |
+20 |     var b = hero(sprite: s, hp: 2.5, hpp: 1)
+   |                                 ^^^ expected `int`, found `float`
+   |
+   = help: to convert, use `int(...)` (truncates toward zero)
+
+error: `hero` has no field `hpp`
+  --> err_construct.tl:20:35
+   |
+20 |     var b = hero(sprite: s, hp: 2.5, hpp: 1)
+   |                                      ^^^
+   |
+   = help: did you mean `hp`?
+
+error: sig fields must be named
+  --> err_construct.tl:21:15
+   |
+21 |     var c = vec2(1.0, 2.0)
+   |                  ^^^
+   |
+   = help: write `vec2(field: value, ...)`
+
+error: sig fields must be named
+  --> err_construct.tl:21:20
+   |
+21 |     var c = vec2(1.0, 2.0)
+   |                       ^^^
+   |
+   = help: write `vec2(field: value, ...)`
+
+error: field `x` is given twice
+  --> err_construct.tl:22:23
+   |
+22 |     var d = vec2(x: 1.0, x: 2.0)
+   |                          ^
+
+error: `sprite` values can't be created by scripts
+  --> err_construct.tl:23:10
+   |
+23 |     var e = sprite()
+   |             ^^^^^^
+   |
+   = note: opaque values come from the host, through `extern` functions
+
+error: can't copy `named` into `vec2`
+  --> err_construct.tl:24:15
+   |
+24 |     var f = vec2(n)
+   |                  ^ `named` is missing field `x float`
+
+error: field `sprite` is given twice
+  --> err_construct.tl:25:39
+   |
+25 |     var g = hero(sprite: s, pos: vec2(), sprite: s)
+   |                                          ^^^^^^

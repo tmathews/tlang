@@ -1,0 +1,9 @@
+(sig button (embed ::rect) (field label str))
+(func draw
+  ((b button))
+  ::vec2
+  (block
+    (call ::draw (. b label))
+    (const a (. gfx::align left))
+    (const c (call gfx::color (r: 1.0)))
+    (return (call ::vec2 (x: gfx::WIDTH)))))

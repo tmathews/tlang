@@ -1,0 +1,23 @@
+(opaque sprite)
+(extern texture_load ((path str)) task sprite)
+(extern save_write ((data str)) task)
+(sig loading
+  (field tex task sprite)
+  (field save task)
+  (field queue [task sprite])
+  (field named [str: task [int]])
+  (field after func(task sprite) task))
+(func wait_all
+  ((l loading) (extra task [sprite]))
+  task
+  (block
+    (var t task sprite (. l tex))
+    (if
+      ((&& (ready t) (! (ready (. l save))))
+        (block (const s (get t)) (call use s))))
+    (get (. l save))
+    (const first (index (get extra) 0))
+    (const n (# (get extra)))
+    (for (each q (. l queue)) (block (call use (get q))))
+    (defer (block (get (. l save))))
+    (return (. l save))))

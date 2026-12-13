@@ -1,0 +1,12 @@
+(func maps
+  ((scores [str: int]) (grid [[int]: [vec2]]))
+  (block
+    (var empty [str: int] (map))
+    (const seen (map ("a" 1) ("b" 2) ("c" 3)))
+    (= (index scores "tom") 3)
+    (var old 0)
+    (<< old (index scores "tom"))
+    (if
+      ((&& (in "tom" scores) (! (in 2 (list 1 2))))
+        (block (call print (call str (# scores))))))
+    (for (each name n scores) (block))))

@@ -1,0 +1,13 @@
+error: expected `)`, found `print`
+ --> err_unclosed_paren.tl:4:2
+  |
+3 |     print(1, 2
+  |          - this `(` is never closed
+4 |     print(3)
+  |     ^^^^^ expected `)`
+
+error: expected an expression, found `=`
+ --> err_unclosed_paren.tl:8:6
+  |
+8 |     x = = 1
+  |         ^ expected an expression

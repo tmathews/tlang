@@ -1,0 +1,10 @@
+[package]
+name = "tlang-check"
+description = "Type checker for tlang: sig resolution, structural matching, instantiation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tlang-syntax.workspace = true

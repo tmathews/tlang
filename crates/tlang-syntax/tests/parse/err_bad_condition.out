@@ -1,0 +1,27 @@
+error: comparison operators can't be chained
+ --> err_bad_condition.tl:3:15
+  |
+3 |     if b.y < 0.0 < 1.0 {
+  |            -     ^
+  |
+  = help: split it with `&&`: `a < b && b < c`
+
+error: expected an expression, found `=`
+ --> err_bad_condition.tl:4:9
+  |
+4 |         b.x = = 1
+  |               ^ expected an expression
+
+error: expected an expression, found `{`
+ --> err_bad_condition.tl:6:10
+  |
+6 |     for x < {
+  |             ^ expected an expression
+
+error: this expression does nothing on its own
+ --> err_bad_condition.tl:7:3
+  |
+7 |         x == 1
+  |         ^^^^^^ only calls can be used as statements
+  |
+  = help: to assign, use `=` instead of `==`

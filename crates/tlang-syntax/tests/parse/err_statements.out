@@ -1,0 +1,27 @@
+error: this expression does nothing on its own
+ --> err_statements.tl:2:2
+  |
+2 |     x == 1
+  |     ^^^^^^ only calls can be used as statements
+  |
+  = help: to assign, use `=` instead of `==`
+
+error: can't assign to this
+ --> err_statements.tl:3:2
+  |
+3 |     f() = 2
+  |     ^^^ not a variable, field or list element
+
+error: this expression does nothing on its own
+ --> err_statements.tl:4:2
+  |
+4 |     a + b
+  |     ^^^^^ only calls can be used as statements
+
+error: `else` must be on the same line as the `}` before it
+ --> err_statements.tl:8:2
+  |
+8 |     else {
+  |     ^^^^
+  |
+  = help: write `} else {`

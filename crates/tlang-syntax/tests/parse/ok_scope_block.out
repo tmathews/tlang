@@ -1,0 +1,6 @@
+(func main
+  ()
+  (block
+    (var x 1)
+    (block (var y 2) (defer (block (call done))) (call use (+ x y)))
+    (block)))

@@ -1,0 +1,13 @@
+error: expected the test's name, as a string, found `missing_quotes`
+ --> err_tests.tl:1:6
+  |
+1 | test missing_quotes {
+  |      ^^^^^^^^^^^^^^ expected the test's name, as a string
+  |
+  = help: `test "what it checks" { ... }`
+
+error: expected an expression, found end of line
+ --> err_tests.tl:5:8
+  |
+5 |     assert
+  |           ^ expected an expression

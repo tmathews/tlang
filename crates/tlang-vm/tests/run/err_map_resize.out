@@ -1,0 +1,5 @@
+error: map changed size while looping over it (from 2 to 3)
+ --> err_map_resize.tl:3:14
+  |
+3 |     for k, v in m {
+  |                 ^ in `main`

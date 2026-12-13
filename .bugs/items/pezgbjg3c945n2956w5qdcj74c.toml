@@ -1,0 +1,34 @@
+id = "pezgbjg3c945n2956w5qdcj74c"
+kind = "todo"
+title = "VM: give each instruction its own dispatch jump"
+description = """
+The interpreter's `match op` compiles to one shared indirect jump, which the CPU predicts poorly; Lua's C build gives each instruction its own jump (computed goto). After the 2026-11 optimizations this is the main remaining cost: profiles of the loop and call benchmarks are flat across dispatch and register indexing.
+
+Doing it in Rust needs either `unsafe` (threaded code / function-pointer tables) or guaranteed tail calls (`become`, nightly-only as of 2026-11). Decision: wait until `become` is stable, then dispatch by tail-calling a handler per instruction."""
+author = "Claude (agent) <agent@bug-catcher>"
+severity = 3
+state = "closed"
+resolution = "wont-fix"
+created_at = "2026-11-27T02:23:34.761191742Z"
+updated_at = "2026-11-28T22:17:12.879419076Z"
+
+[[notes]]
+timestamp = "2026-11-28T21:55:00.646398130Z"
+author = "Thomas Mathews <thomas.c.mathews@gmail.com>"
+body = """
+2026-11-28 measurements (Zen 4, after the unchecked loop):
+
+- The premise above is wrong on this CPU: branch misses are ~0 in both tlang and Lua (13K over 120M ops on bench/arith). The shared dispatch jump is predicted fine.
+- Standalone prototype with tlang's 16-byte values and instructions, same handler bodies, four dispatchers (bench/arith / fib(32)):
+    match loop, 14 ops in one small function: 124-130 ms / 64 ms
+    handler table called from a loop:        250-270 ms / 96 ms
+    handler table, tail calls on stable:     not turned into jumps; overflows the stack
+    handler table, `become` (nightly 1.100): 171-180 ms / 65 ms
+  Real VM: 206-255 ms / 94 ms. Lua: 158 ms / 89 ms.
+- `become` handlers save and restore callee-saved registers on every instruction because each has a rare slow path (a drop) that calls out. Fixing that needs preserve_none or tail-calling every slow path too.
+- So the gap is not dispatch style. A small match loop already beats Lua; the real `run` is 60-100% slower than the prototype's on the same bytecode, and swings 20% between builds of the same source from code placement (same instruction count, 1.2B front-end stall cycles in the slow one). Suspects, untested: base+regs and code+pc kept as index pairs spilled to the stack rather than two pointers; the Rust-layout Op loading every possible operand field up front; ~80 ops with their cold paths in one function."""
+
+[[notes]]
+timestamp = "2026-11-28T22:07:05.378039901Z"
+author = "Thomas Mathews <thomas.c.mathews@gmail.com>"
+body = "2026-11-28, later: restructured the match loop instead (uncommitted at time of writing). tlang/Lua before -> after: arith 1.60 -> 0.82-0.87, calls 1.07 -> 0.92, fields 0.98 -> 0.68, lists 0.67 -> 0.59, maps 1.26 -> 0.70. What did it, in order: frame and next-instruction kept as pointers; operands decoded inside each arm (match on the instruction in place, not a copy); the loop made non-generic over the host (Core::run), so there is one compiled copy rather than one per host type, each placed differently; checked-arithmetic operands no longer stored to the stack for the error message. Two builds of the same source now agree. Not done: a fixed-layout (repr) instruction and moving rare ops out of line; no measured need now. Per-instruction dispatch looks unnecessary."

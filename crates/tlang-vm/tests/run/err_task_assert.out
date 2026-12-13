@@ -1,0 +1,5 @@
+error: assertion failed: task (done) == task (done)
+ --> err_task_assert.tl:8:9
+  |
+8 |     assert b.saved == box().saved
+  |            ^^^^^^^^^^^^^^^^^^^^^^ in `main`

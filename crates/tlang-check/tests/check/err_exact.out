@@ -1,0 +1,44 @@
+error: mismatched types
+  --> err_exact.tl:19:15
+   |
+19 |     var a vec2 = v
+   |                  ^ expected `vec2`, found `vec3`
+   |
+   = note: sig types must match exactly here; structural matching only happens at function parameters
+   = help: copy it into the right sig: `vec2(v)`
+
+error: mismatched types
+  --> err_exact.tl:20:10
+   |
+20 |     h.pos = v
+   |             ^ expected `vec2`, found `vec3`
+   |
+   = note: sig types must match exactly here; structural matching only happens at function parameters
+   = help: copy it into the right sig: `vec2(v)`
+
+error: mismatched types
+  --> err_exact.tl:21:13
+   |
+21 |     h.trail << v
+   |     ------- this is `[vec2]`
+   |                ^ found `vec3`
+   |
+   = note: `<<` into `[vec2]` takes an element (`vec2`) or another `[vec2]` to append
+
+error: mismatched types
+  --> err_exact.tl:22:19
+   |
+22 |     var vs [vec2] = [v]
+   |                      ^ expected `vec2`, found `vec3`
+   |
+   = note: sig types must match exactly here; structural matching only happens at function parameters
+   = help: copy it into the right sig: `vec2(v)`
+
+error: mismatched types
+  --> err_exact.tl:23:9
+   |
+23 |     return v
+   |            ^ expected `vec2`, found `vec3`
+   |
+   = note: sig types must match exactly here; structural matching only happens at function parameters
+   = help: copy it into the right sig: `vec2(v)`

@@ -1,0 +1,5 @@
+error: unknown name `y`
+ --> err_scope_block.tl:6:9
+  |
+6 |     return y
+  |            ^

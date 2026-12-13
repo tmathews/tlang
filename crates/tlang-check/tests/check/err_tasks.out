@@ -1,0 +1,83 @@
+error: sig `node` contains itself
+  --> err_tasks.tl:26:2
+   |
+26 |     next task node
+   |     ^^^^^^^^^^^^^^
+   |
+   = note: through node.next
+   = help: a sig field always holds a value, so this would be infinite; use a list (`[T]`) to hold zero or more
+
+error: constants can't hold `[task]`
+  --> err_tasks.tl:29:15
+   |
+29 | const LATER = [save_write("x")]
+   |               ^^^^^^^^^^^^^^^^^
+   |
+   = note: constants hold `int`, `float`, `bool`, `str`, enums, or lists and maps of those
+
+error: constants and default values can't call functions
+  --> err_tasks.tl:29:16
+   |
+29 | const LATER = [save_write("x")]
+   |                ^^^^^^^^^^^^^^^
+
+error: a task type can't use a type name
+  --> err_tasks.tl:31:30
+   |
+31 | func length(v T vec2, t task T) float {
+   |                              ^
+   |
+   = note: a task has one type, but a type name follows each call's arguments
+   = help: write the sig it must satisfy instead
+
+error: missing field `tex task sprite` in `holder`
+  --> err_tasks.tl:36:12
+   |
+36 |     const h = holder()
+   |               ^^^^^^^^
+   |
+   = note: fields with no default value must be given when constructing
+
+error: `ready` needs a task
+  --> err_tasks.tl:38:5
+   |
+38 |     if ready n {
+   |        ^^^^^^^ this is `int`
+
+error: `get` needs a task
+  --> err_tasks.tl:40:19
+   |
+40 |     const s sprite = get "name"
+   |                      ^^^^^^^^^^ this is `str`
+
+error: this doesn't produce a value
+  --> err_tasks.tl:42:18
+   |
+42 |     const nothing = get saved
+   |                     ^^^^^^^^^ a bare `task` only finishes: there is nothing to get from it
+
+error: this doesn't produce a value
+  --> err_tasks.tl:43:6
+   |
+43 |     use(get saved)
+   |         ^^^^^^^^^ a bare `task` only finishes: there is nothing to get from it
+
+error: mismatched types
+  --> err_tasks.tl:45:25
+   |
+45 |     const flat task vec2 = corner()
+   |                            ^^^^^^^^ expected `task vec2`, found `task vec3`
+
+error: mismatched types
+  --> err_tasks.tl:46:26
+   |
+46 |     const tex task sprite = save_write("state")
+   |                             ^^^^^^^^^^^^^^^^^^^ expected `task sprite`, found `task`
+
+error: `task` can't key a map
+  --> err_tasks.tl:47:15
+   |
+47 |     const keyed [task: int] = [:]
+   |                  ^^^^
+   |
+   = note: map keys are `int`, `str`, `bool` or an enum

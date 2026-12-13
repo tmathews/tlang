@@ -1,0 +1,38 @@
+error: `return` inside `defer`
+ --> err_defer.tl:6:4
+  |
+4 |     defer {
+  |     ------- this runs as its block exits
+ ...
+6 |             return 1
+  |             ^^^^^^^^
+  |
+  = note: deferred code can't jump anywhere else: it always runs to its end
+
+error: `break` inside `defer`
+  --> err_defer.tl:12:5
+   |
+10 |         defer {
+   |         ------- this runs as its block exits
+  ...
+12 |                 break
+   |                 ^^^^^
+   |
+   = note: deferred code can't jump anywhere else: it always runs to its end
+
+error: `continue` inside `defer`
+  --> err_defer.tl:14:4
+   |
+10 |         defer {
+   |         ------- this runs as its block exits
+  ...
+14 |             continue
+   |             ^^^^^^^^
+   |
+   = note: deferred code can't jump anywhere else: it always runs to its end
+
+error: unknown name `later`
+  --> err_defer.tl:33:14
+   |
+33 |     defer print(later)
+   |                 ^^^^^

@@ -1,0 +1,56 @@
+error: constants and default values can't name functions
+  --> err_func_values.tl:21:11
+   |
+21 | const F = length
+   |           ^^^^^^
+
+error: mismatched types
+  --> err_func_values.tl:33:29
+   |
+33 |     const f func(vec2) float = depth
+   |                                ^^^^^ expected `func(vec2) float`, found `func(vec3) float`
+   |
+   = note: a `func(vec2) float` can be called with any `vec2`, but the function needs more: `vec2` is missing field `z float`
+
+error: `button` does not satisfy `vec2`
+  --> err_func_values.tl:35:4
+   |
+35 |     g(b)
+   |     - this is `func(vec2) float`
+   |       ^ `button` is missing field `x float`
+
+error: this function takes 1 argument but 0 were given
+  --> err_func_values.tl:36:2
+   |
+36 |     b.on_click()
+   |     ^^^^^^^^^^^^
+
+error: this can't be called
+  --> err_func_values.tl:37:2
+   |
+37 |     b.label(1)
+   |     ^^^^^^^ it's `str`, not a function
+
+error: `button` has no field `move`
+  --> err_func_values.tl:38:4
+   |
+38 |     b.move(1)
+   |       ^^^^
+   |
+   = help: tl has no methods; to call the function, pass the value as the first argument: `move(value, ...)`
+
+error: `length` is already a function
+  --> err_func_values.tl:39:8
+   |
+39 |     const length = 3
+   |           ^^^^^^
+   |
+   = note: a local can't share a function's name: `length(...)` would be ambiguous
+
+error: missing field `make func() handle` in `button`
+  --> err_func_values.tl:40:13
+   |
+40 |     var made = button(label: "x")
+   |                ^^^^^^^^^^^^^^^^^^
+   |
+   = note: fields with no default value must be given when constructing

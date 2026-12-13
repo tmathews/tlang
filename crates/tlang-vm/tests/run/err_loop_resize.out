@@ -1,0 +1,5 @@
+error: list changed length while looping over it (from 3 to 4)
+ --> err_loop_resize.tl:3:11
+  |
+3 |     for x in xs {
+  |              ^^ in `main`

@@ -1,0 +1,33 @@
+error: `return` can't be deferred
+ --> err_defer.tl:2:8
+  |
+2 |     defer return
+  |           ^^^^^^
+  |
+  = note: deferred code runs as its block exits, so it can't jump anywhere else
+
+error: `defer var` needs a block
+ --> err_defer.tl:3:8
+  |
+3 |     defer var x = 1
+  |           ^^^
+  |
+  = note: `defer` takes one assignment, `<<` or call on its own; anything else goes in a block
+  = help: write `defer { var ... }`
+
+error: `defer if` needs a block
+ --> err_defer.tl:4:8
+  |
+4 |     defer if a {
+  |           ^^
+  |
+  = note: `defer` takes one assignment, `<<` or call on its own; anything else goes in a block
+  = help: write `defer { if ... }`
+
+error: expected what to defer
+ --> err_defer.tl:7:7
+  |
+7 |     defer
+  |          ^ after `defer`
+  |
+  = help: `defer` takes one assignment, `<<` or call, or a block

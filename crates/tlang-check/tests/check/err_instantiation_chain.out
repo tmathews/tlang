@@ -1,0 +1,14 @@
+error: `particle` can't be passed to `reset`
+  --> err_instantiation_chain.tl:38:8
+   |
+30 |     d.pos = origin()
+   |             -------- in `center`, mismatched types: expected `pos3`, found `pos2`
+  ...
+34 |     center(d)
+   |     ------ which passes `particle` to `center`
+  ...
+38 |     reset(p)
+   |           ^ `p` is `particle`
+   |
+   = note: `center` was checked with `d` as `particle`
+   = note: sig types must match exactly here; structural matching only happens at function parameters

@@ -1,0 +1,2 @@
+(const CREDITS "Icicles\n  by Thomas Mathews\n\n\"Quotes\", \\n and \"\"\" are text")
+(func draw () (block (call print "one\ntwo")))

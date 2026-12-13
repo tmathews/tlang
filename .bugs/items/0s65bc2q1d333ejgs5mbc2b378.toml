@@ -1,0 +1,9 @@
+id = "0s65bc2q1d333ejgs5mbc2b378"
+kind = "todo"
+title = "Deep copy form for sigs and lists"
+description = "Copy construction S(src) and slices are shallow (docs/syntax.md 4.4): nested sig and list fields stay shared with the source. The planned threading design (dispatch / future / mutex blocks with shared mutable memory) wants a way to hand a job a fully separate snapshot, e.g. a background save, so it shares nothing and needs no locks or host coordination. Design a deep-copy form: its spelling (must respect 'one way of doing things'), how it treats cycles and shared sub-objects, opaque host handles, and function values. Revisit when the threading work reaches the point of needing it."
+author = "Thomas Mathews <thomas.c.mathews@gmail.com>"
+severity = 3
+state = "open"
+created_at = "2026-12-01T19:45:00.542259574Z"
+updated_at = "2026-12-01T19:45:00.542304788Z"

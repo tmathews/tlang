@@ -1,0 +1,21 @@
+error: unterminated string
+ --> err_strings.tl:1:11
+  |
+1 | const A = "never closed
+  |           ^ this string is never closed
+  |
+  = note: strings can't span multiple lines
+
+error: invalid escape sequence
+ --> err_strings.tl:2:16
+  |
+2 | const B = "bad \q escape"
+  |                ^^ valid escapes are \n \t \r \\ \" \0 \u{...}
+
+error: tl doesn't use backticks
+ --> err_strings.tl:3:11
+  |
+3 | const C = `old style`
+  |           ^^^^^^^^^^^
+  |
+  = help: use double quotes: "...", or a `"""` block for raw text

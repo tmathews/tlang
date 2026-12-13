@@ -1,0 +1,10 @@
+error: stack overflow: calls nested more than 10000 deep
+ --> err_stack_overflow.tl:2:9
+  |
+2 |     return forever(n + 1)
+  |            ^^^^^^^^^^^^^^ in `forever` (9999 times)
+ ...
+6 |     forever(0)
+  |     ---------- `forever` called from `main`
+  |
+  = note: stack: forever ×9999 ← main

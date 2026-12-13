@@ -1,0 +1,43 @@
+error: expected a function name, found `get`
+ --> err_tasks.tl:2:6
+  |
+2 | func get(id int) int {
+  |      ^^^ expected a function name
+  |
+  = note: `get` is a keyword, so it can't be used as a name
+
+error: expected a name, found `ready`
+ --> err_tasks.tl:7:6
+  |
+7 |     var ready = true
+  |         ^^^^^ expected a name
+  |
+  = note: `ready` is a keyword, so it can't be used as a name
+
+error: expected a name, found `task`
+ --> err_tasks.tl:8:8
+  |
+8 |     const task = 1
+  |           ^^^^ expected a name
+  |
+  = note: `task` is a keyword, so it can't be used as a name
+
+error: expected an expression, found end of line
+ --> err_tasks.tl:9:7
+  |
+9 |     ready
+  |          ^ expected an expression
+
+error: expected an expression, found end of line
+  --> err_tasks.tl:10:5
+   |
+10 |     get
+   |        ^ expected an expression
+
+error: expected a field name, found `get`
+  --> err_tasks.tl:14:2
+   |
+14 |     get int
+   |     ^^^ expected a field name
+   |
+   = note: `get` is a keyword, so it can't be used as a name

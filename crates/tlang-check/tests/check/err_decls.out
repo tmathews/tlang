@@ -1,0 +1,80 @@
+error: field `x` is declared twice
+ --> err_decls.tl:4:2
+  |
+2 |     x float
+  |     ------- first declared here
+ ...
+4 |     x int
+  |     ^^^^^
+
+error: name `vec2` is declared twice
+ --> err_decls.tl:7:5
+  |
+1 | sig vec2 {
+  |     ---- first declared here
+ ...
+7 | sig vec2 {
+  |     ^^^^
+
+error: `int` is a built-in type and can't be redeclared
+  --> err_decls.tl:11:5
+   |
+11 | sig int {
+   |     ^^^
+
+error: sig `b` embeds itself
+  --> err_decls.tl:20:2
+   |
+20 |     ..a
+   |     ^^^ this leads back to the same sig
+
+error: sig `parent` contains itself
+  --> err_decls.tl:24:2
+   |
+24 |     child child
+   |     ^^^^^^^^^^^
+   |
+   = note: through parent.child → child.parent
+   = help: a sig field always holds a value, so this would be infinite; use a list (`[T]`) to hold zero or more
+
+error: unknown type `vecc2`
+  --> err_decls.tl:32:6
+   |
+32 |     pos vecc2
+   |         ^^^^^
+   |
+   = help: did you mean `vec2`?
+
+error: `helper` is a function, not a type
+  --> err_decls.tl:33:6
+   |
+33 |     f   helper
+   |         ^^^^^^
+
+error: variant `up` is declared twice
+  --> err_decls.tl:36:22
+   |
+36 | enum dir { up, down, up }
+   |            -- first declared here
+   |                      ^^
+
+error: constant `LOOP_A` depends on itself
+  --> err_decls.tl:38:7
+   |
+38 | const LOOP_A = LOOP_B + 1
+   |       ^^^^^^
+
+error: constants can't hold `vec2`
+  --> err_decls.tl:40:19
+   |
+40 | const HOLDS_SIG = vec2()
+   |                   ^^^^^^
+   |
+   = note: constants hold `int`, `float`, `bool`, `str`, enums, or lists and maps of those
+
+error: parameter `x` is declared twice
+  --> err_decls.tl:42:20
+   |
+42 | func helper(x int, x int) {
+   |             - first declared here
+   |                    ^

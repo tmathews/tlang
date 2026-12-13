@@ -1,0 +1,43 @@
+error: `no_return` doesn't return a value on every path
+ --> err_flow.tl:1:6
+  |
+1 | func no_return(x int) int {
+  |      ^^^^^^^^^ must return `int`
+
+error: `returns_value` has no return type
+ --> err_flow.tl:8:9
+  |
+8 |     return 5
+  |            ^ can't return a value
+  |
+  = help: declare the type after the parameters: `func returns_value(...) int`
+
+error: `missing_value` must return `int`
+  --> err_flow.tl:12:2
+   |
+12 |     return
+   |     ^^^^^^ missing value
+
+error: `break` outside of a loop
+  --> err_flow.tl:16:2
+   |
+16 |     break
+   |     ^^^^^
+
+error: `continue` outside of a loop
+  --> err_flow.tl:20:2
+   |
+20 |     continue
+   |     ^^^^^^^^
+
+error: this doesn't produce a value
+  --> err_flow.tl:27:10
+   |
+27 |     var x = nothing()
+   |             ^^^^^^^^^ the function called here has no return type
+
+error: this doesn't produce a value
+  --> err_flow.tl:28:16
+   |
+28 |     const y = 1 + nothing()
+   |                   ^^^^^^^^^ the function called here has no return type

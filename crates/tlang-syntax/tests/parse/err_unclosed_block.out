@@ -1,0 +1,8 @@
+error: expected `}`, found end of file
+ --> err_unclosed_block.tl:4:2
+  |
+1 | func a() {
+  |          - this `{` is never closed
+ ...
+4 | }
+  |  ^ expected `}`

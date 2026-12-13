@@ -1,0 +1,44 @@
+push clip (1)
+push item 1 (2)
+draw 1
+pop item 1 (2)
+push item 2 (2)
+pop item 2 (2)
+push item 3 (2)
+draw 3
+pop item 3 (2)
+push item 4 (2)
+pop item 4 (2)
+pop clip (1)
+drew 2, depth 0
+push clip (1)
+hidden
+pop clip (1)
+hidden: 0
+unnamed: -1
+returned 1, depth now 100
+n at exit: 2, saved: 1
+in if
+end of if
+pass 0
+end of pass 0
+pass 1
+end of pass 1
+after loop
+body
+deferred loop 0
+deferred loop 1
+inner defer
+if done
+pass 0 done
+if done
+pass 1 done
+outer
+if done
+pass 0 done
+if done
+pass 1 done
+if done
+pass 2 done
+finished
+outer

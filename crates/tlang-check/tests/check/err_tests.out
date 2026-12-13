@@ -1,0 +1,20 @@
+error: test `twice` is declared twice
+ --> err_tests.tl:9:6
+  |
+5 | test "twice" {
+  |      ------- first declared here
+ ...
+9 | test "twice" {
+  |      ^^^^^^^
+
+error: `assert` needs a `bool`
+  --> err_tests.tl:10:9
+   |
+10 |     assert pick(1)
+   |            ^^^^^^^ this is `int`
+
+error: mismatched types
+  --> err_tests.tl:11:7
+   |
+11 |     fail 42
+   |          ^^ expected `str`, found `int`
