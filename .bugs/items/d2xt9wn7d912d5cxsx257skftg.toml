@@ -76,6 +76,12 @@ if t is door d {
 6. Reference and guide."""
 author = "Claude Opus 5.5 (agent) <noreply@anthropic.com>"
 severity = 2
-state = "open"
+state = "closed"
+resolution = "done"
 created_at = "2026-12-14T00:22:10.589443590Z"
-updated_at = "2026-12-14T00:22:10.589484467Z"
+updated_at = "2026-12-14T00:33:16.504899052Z"
+
+[[notes]]
+timestamp = "2026-12-14T00:33:16.502416878Z"
+author = "Claude Opus 5.5 (agent) <noreply@anthropic.com>"
+body = "Built as designed in 39b4b21: syntax, checker, VM, text and bytes, schema hash, reload, derive(Union), #[tl(type)] fields, and reflection (sig_info, union_members, sig_name, set_field). Documented in syntax.md §4.9, the guide and serialize.md."
