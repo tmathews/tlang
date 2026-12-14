@@ -1132,6 +1132,7 @@ impl Core {
                     }
                     put!(d, Value::Sig(obj));
                 }
+                Op::IsSig(d, obj, sig) => set!(d, Bool, sig!(obj).sig.0 == sig),
                 Op::GetField(d, obj, field) => {
                     let v = Read::of(&sig!(obj).fields.borrow()[field as usize]);
                     write(slot!(d), v);

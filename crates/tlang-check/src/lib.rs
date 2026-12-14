@@ -321,7 +321,7 @@ fn check_consts(decls: &mut Decls, files: &[ast::File], diags: &mut Vec<Diagnost
                 refs(callee, decls, ns, out);
                 args.iter().for_each(|a| refs(&a.value, decls, ns, out));
             }
-            Field { base, .. } => refs(base, decls, ns, out),
+            Field { base, .. } | Is { value: base, .. } => refs(base, decls, ns, out),
             Index { base, index } => {
                 refs(base, decls, ns, out);
                 refs(index, decls, ns, out);
@@ -447,7 +447,7 @@ fn check_default_cycles(decls: &Decls, diags: &mut Vec<Diagnostic>) {
                 constructs(k, out);
                 constructs(v, out);
             }),
-            Unary(_, e) | Convert(e) | Field(e, _) => constructs(e, out),
+            Unary(_, e) | Convert(e) | Field(e, _) | IsSig(e, _) => constructs(e, out),
             Binary(_, a, b) | Index(a, b) => {
                 constructs(a, out);
                 constructs(b, out);
@@ -481,6 +481,12 @@ fn check_default_cycles(decls: &Decls, diags: &mut Vec<Diagnostic>) {
                         out.extend(targets.into_iter().map(|t| (t, i as u32, true)));
                     }
                     (None, Ty::Sig(inner)) => out.push((*inner, i as u32, false)),
+                    // A union field defaults to its first member's default.
+                    (None, Ty::Union(u)) => {
+                        if let Some(first) = decls.unions[u.index()].members.first() {
+                            out.push((*first, i as u32, true));
+                        }
+                    }
                     _ => {}
                 }
             }

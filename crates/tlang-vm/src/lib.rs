@@ -5,6 +5,7 @@ mod compile;
 mod gc;
 mod migrate;
 mod native;
+mod reflect;
 mod serial;
 mod task;
 mod value;
@@ -16,6 +17,7 @@ pub use native::{
     Callback, FromValue, IntoValue, NativeCx, NativeDef, SigShape, Signature, TlArgs, TlRet,
     TlType, TypeDecls, prelude_source,
 };
+pub use reflect::{FieldInfo, SigInfo, TypeInfo};
 pub use serial::{Codecs, SerialError};
 pub use task::{Completer, Task, TaskObj, TaskValue};
 pub use value::{ListObj, MapData, MapKey, MapObj, SigObj, Str, Value};

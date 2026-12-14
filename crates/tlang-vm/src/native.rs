@@ -95,6 +95,30 @@ pub trait IntoValue {
     fn into_value(self, cx: &NativeCx) -> Value;
 }
 
+/// A script value as it is: for a host field whose tl type the scripts
+/// declare (`#[tl(type = "[thing]")]`).
+impl FromValue<'_> for Value {
+    fn from_value(value: &Value, _: &NativeCx) -> Self {
+        value.clone()
+    }
+}
+
+impl IntoValue for Value {
+    fn into_value(self, _: &NativeCx) -> Value {
+        self
+    }
+}
+
+impl NativeCx<'_> {
+    /// The name of a sig value's sig: which member a union's value is.
+    pub fn sig_name(&self, value: &Value) -> Option<&str> {
+        match value {
+            Value::Sig(obj) => Some(&self.program.decls.sig(obj.sig).name),
+            _ => None,
+        }
+    }
+}
+
 macro_rules! primitive {
     ($rust:ty, $tl:literal, $variant:ident) => {
         impl TlType for $rust {

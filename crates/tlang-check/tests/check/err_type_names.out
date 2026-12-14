@@ -73,8 +73,8 @@ error: `[icicle]` can't be passed to `first_copy`
 32 |     return body(xs[0])
    |            ----------- in `first_copy`, mismatched types: expected `icicle`, found `body`
   ...
-57 |     first_copy(is)
-   |                ^^ `is` is `[icicle]`
+57 |     first_copy(ics)
+   |                ^^^ `ics` is `[icicle]`
    |
    = note: `first_copy` was checked with `xs` as `[icicle]`
    = note: sig types must match exactly here; structural matching only happens at function parameters

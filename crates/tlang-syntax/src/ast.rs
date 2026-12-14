@@ -21,6 +21,7 @@ pub struct File {
 pub enum Item {
     Sig(SigDecl),
     Enum(EnumDecl),
+    Union(UnionDecl),
     Opaque(OpaqueDecl),
     Extern(ExternDecl),
     Func(FuncDecl),
@@ -67,6 +68,23 @@ pub struct EnumDecl {
     pub name: Ident,
     pub variants: Vec<Ident>,
     pub span: Span,
+}
+
+/// `union thing { door, spawn, ..other }`: a value that is one of the
+/// member sigs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnionDecl {
+    pub name: Ident,
+    pub members: Vec<UnionMember>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum UnionMember {
+    /// A sig by name.
+    Sig(Ident),
+    /// `..other`: another union's members, flattened in.
+    Embed { name: Ident, span: Span },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -243,8 +261,15 @@ pub struct MatchArm {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pattern {
     Wildcard(Span),
-    /// One or more comma-separated values.
+    /// One or more comma-separated values. On a union, these are member
+    /// names.
     Values(Vec<Expr>),
+    /// `door d`: a union's member, with a name for the value as that
+    /// member.
+    Bind {
+        member: Ident,
+        name: Ident,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -296,6 +321,13 @@ pub enum ExprKind {
         base: Box<Expr>,
         start: Box<Expr>,
         end: Box<Expr>,
+    },
+    /// `v is door`, or `v is door d` as an `if`'s condition, naming the
+    /// value as that member in the branch.
+    Is {
+        value: Box<Expr>,
+        member: Ident,
+        name: Option<Ident>,
     },
 }
 

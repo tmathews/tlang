@@ -87,6 +87,14 @@ fn item_s(item: &Item) -> S {
             items.extend(e.variants.iter().map(|v| atom(&v.name)));
             S::List(items)
         }
+        Item::Union(u) => {
+            let mut items = vec![atom("union"), atom(&u.name.name)];
+            items.extend(u.members.iter().map(|m| match m {
+                UnionMember::Sig(name) => atom(&name.name),
+                UnionMember::Embed { name, .. } => atom(format!("..{}", name.name)),
+            }));
+            S::List(items)
+        }
         Item::Opaque(o) => list![atom("opaque"), atom(&o.name.name)],
         Item::Extern(e) => S::List(func_sig_s("extern", &e.sig)),
         Item::Func(f) => {
@@ -194,6 +202,9 @@ fn stmt_s(stmt: &Stmt) -> S {
                 let pattern = match &arm.pattern {
                     Pattern::Wildcard(_) => atom("_"),
                     Pattern::Values(values) => S::List(values.iter().map(expr_s).collect()),
+                    Pattern::Bind { member, name } => {
+                        list![atom("bind"), atom(&member.name), atom(&name.name)]
+                    }
                 };
                 items.push(list![atom("arm"), pattern, block_s(&arm.body)]);
             }
@@ -257,6 +268,15 @@ fn expr_s(expr: &Expr) -> S {
         ExprKind::Index { base, index } => list![atom("index"), expr_s(base), expr_s(index)],
         ExprKind::Slice { base, start, end } => {
             list![atom("slice"), expr_s(base), expr_s(start), expr_s(end)]
+        }
+        ExprKind::Is {
+            value,
+            member,
+            name,
+        } => {
+            let mut items = vec![atom("is"), expr_s(value), atom(&member.name)];
+            items.extend(name.as_ref().map(|n| atom(&n.name)));
+            S::List(items)
         }
     }
 }

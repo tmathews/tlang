@@ -12,6 +12,8 @@ pub enum TokenKind {
     // Keywords
     Sig,
     Enum,
+    Union,
+    Is,
     Opaque,
     Extern,
     Func,
@@ -90,6 +92,8 @@ impl TokenKind {
         Some(match word {
             "sig" => Sig,
             "enum" => Enum,
+            "union" => Union,
+            "is" => Is,
             "opaque" => Opaque,
             "extern" => Extern,
             "func" => Func,
@@ -123,6 +127,8 @@ impl TokenKind {
         match self {
             Sig => "sig",
             Enum => "enum",
+            Union => "union",
+            Is => "is",
             Opaque => "opaque",
             Extern => "extern",
             Func => "func",
@@ -228,7 +234,7 @@ impl TokenKind {
         use TokenKind::*;
         matches!(
             self,
-            Sig | Enum | Opaque | Extern | Func | Const | Test | Namespace
+            Sig | Enum | Union | Opaque | Extern | Func | Const | Test | Namespace
         )
     }
 }

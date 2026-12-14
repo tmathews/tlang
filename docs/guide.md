@@ -256,6 +256,61 @@ It saves typing and nothing more. There is no inheritance and no
 relationship between the two sigs: an `orc` is a body because of the fields
 it ends up with, exactly as if they had been typed out.
 
+## Unions
+
+A list holds one type. A union lets that type be one of several sigs, so a
+level's doors, spawns and slimes go in one list:
+
+```tl
+sig door {
+	x  int
+	to str
+}
+
+sig slime {
+	x  int
+	hp int = 3
+}
+
+union thing { door, slime }
+
+sig level {
+	things [thing]
+}
+
+const l = level(things: [door(x: 1580, to: "cave.map"), slime(x: 900)])
+```
+
+A door is a `thing` wherever one is expected: nothing converts it. Getting
+the door back is explicit. `match` has an arm per member, and the checker
+makes sure none is forgotten:
+
+```tl
+for t in l.things {
+	match t {
+		door d  { print("a door to " + d.to) }
+		slime s { s.hp -= 1 }
+	}
+}
+```
+
+Inside an arm, `d` is a `door`, with no checks left to do. For one member,
+`is` reads better:
+
+```tl
+if t is slime s {
+	s.hp -= 1
+}
+```
+
+A union's own fields are never read, even ones every member has: always get
+the member first, so every field access names a sig. `..thing` takes in
+another union's members, as a sig embeds fields:
+
+```tl
+union actor { ..thing, hero }
+```
+
 ## Lists
 
 `[T]` is a growable list of `T`. Lists are references, like sigs.
@@ -627,7 +682,8 @@ amount on purpose:
 - no null, and no uninitialised values
 - no global variables
 - no implicit conversions, and no truthiness: a condition is a `bool`
-- no methods, classes or inheritance
+- no methods, classes or inheritance: a union is a closed set of sigs, told
+  apart by `match`
 - no closures or anonymous functions
 - no overloading: each function name means one function
 - no shadowing: a local can't reuse the name of another local in scope

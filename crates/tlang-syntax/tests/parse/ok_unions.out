@@ -1,0 +1,15 @@
+(union thing door spawn slime)
+(union actor ..thing hero ui::cursor)
+(func step
+  ((t thing))
+  (block
+    (match t
+      (arm (bind door d) (block (call go (. d to))))
+      (arm (bind slime s) (block (+= (. s x) 1)))
+      (arm (spawn hero) (block))
+      (arm (bind ui::cursor c) (block))
+      (arm _ (block)))
+    (if
+      ((is t door d) (block (call go (. d to))))
+      ((&& (is t slime) alive) (block (call print "slime"))))
+    (assert (! (is t spawn)))))

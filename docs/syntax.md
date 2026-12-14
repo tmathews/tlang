@@ -79,8 +79,8 @@ There are no block comments.
 ### Keywords
 
 ```
-sig  enum  opaque  extern  func  var  const  test  namespace
-if  else  for  in  match  return  break  continue  defer
+sig  enum  union  opaque  extern  func  var  const  test  namespace
+if  else  for  in  match  is  return  break  continue  defer
 assert  fail  true  false  task  ready  get
 ```
 
@@ -164,6 +164,7 @@ sprite_draw(d.sprite, // continues: open paren
 | `[T]` | growable list, **reference** | `[]` |
 | `[K: V]` | map in insertion order, **reference**; `K` is `int`, `str`, `bool` or an enum | `[:]` |
 | sig `S` | record, **reference** | `S()` (see §4.3) |
+| union `U` | one of several sigs, **reference** (§4.9) | its first member's default |
 | opaque `O` | host-owned handle, value | none: must be supplied |
 | `task T` | work whose result arrives later, **reference** (below) | a done task holding `T`'s default |
 
@@ -420,6 +421,43 @@ refer to each other in any order, but not in a cycle. Lists bound by a top-level
 `const` are **frozen**. Mutating one directly through the const's name is a
 compile error, and mutating it any other way (e.g. after passing it to a
 function) is a runtime error.
+
+### 4.9 `union`
+
+```tl
+union thing { door, spawn, slime }
+union actor { ..thing, hero }
+
+var t thing = door(x: 1580, to: "cave.map")
+level.things << slime(x: 900)
+```
+
+A union is a closed set of sigs, its **members**. A value of the union is a
+value of one of them: a list of `thing` holds doors, spawns and slimes
+together.
+
+- Members are sigs. `..other` takes in another union's members where it's
+  written, as a sig's `..` takes in fields. A member listed twice, directly
+  or through `..`, is an error, as is a union that takes in itself.
+- A sig may be a member of any number of unions.
+- A member's value is the union's wherever the union is expected: an
+  annotated `var`, a field, a list or map element, an argument, a return,
+  `<<`. Nothing is written to convert it. Nothing else converts: a union is
+  never a member, and two unions are different types even with the same
+  members.
+- Structural matching (§5) doesn't see into a union: a union argument
+  doesn't satisfy a sig parameter. Get the member first.
+- A union's fields are never read or written through it, even ones every
+  member has. Get the member with `match` (§6) or `is` (§7), so every field
+  access names a sig and stays as fast as any other.
+- The default is the first member's default construction, as an enum's is
+  its first variant. When that member has required fields, so does a field
+  of the union.
+- `==` and `!=` compare references, as for sigs. A union can't be
+  constructed itself (`thing()`), or used as a value.
+
+A union's value is its member's sig reference: it takes no more memory, and
+nothing but `match` and `is` looks at which member it is.
 
 ---
 
@@ -698,13 +736,28 @@ match n {
 }
 ```
 
-- Works on enums, `int` and `str`.
+- Works on enums, `int`, `str` and unions.
 - Patterns are enum variants (`dir.left`) or literals (`0`, `-1`, `"a"`).
   A value may appear in only one arm.
 - A `_` arm must come last.
 - On enums, every variant must be covered, unless a `_` arm is present.
 - On `int` and `str`, a `_` arm is required.
 - Arms are tried in order and there is no fallthrough.
+
+On a union, the arms are its members by name. An arm with one member may
+name the value, as that member, for its block:
+
+```tl
+match t {
+	door d       { go(d.to) }
+	slime s      { s.hp -= 1 }
+	spawn, decor {}
+}
+```
+
+- Every member must be covered, unless a `_` arm is present.
+- The name is a constant of the member's type: the same object as `t`,
+  whose fields can change.
 
 ### `assert`, `fail`
 
@@ -806,11 +859,26 @@ line.
 | 2 | `-x` `!x` `#x` `ready t` `get t` | prefix |
 | 3 | `*` `/` `%` | left |
 | 4 | `+` `-` | left |
-| 5 | `==` `!=` `<` `<=` `>` `>=` `in` | **none**: `a < b < c` is an error |
+| 5 | `==` `!=` `<` `<=` `>` `>=` `in` `is` | **none**: `a < b < c` is an error |
 | 6 | `&&` | left |
 | 7 | `\|\|` | left |
 
 `..` is not an operator. It is part of `for` range syntax and slice syntax.
+
+### `is`
+
+```tl
+if t is door d {
+	go(d.to)
+} else if t is slime {
+	print("a slime")
+}
+const dangerous = t is slime || t is bat
+```
+
+`v is m` is a `bool`: whether the union value `v` is its member `m`. As an
+`if` or `else if`'s whole condition it may name the value, as that member,
+for that branch's block: `v is m n`. Anywhere else, `is` takes no name.
 
 ### Operator Types
 
@@ -946,13 +1014,15 @@ with its concrete parameter types and the call sites that created it.
 
 ```ebnf
 program     = [ "namespace" IDENT NL ] { item } ;
-item        = sig_decl | enum_decl | opaque_decl | extern_decl
+item        = sig_decl | enum_decl | union_decl | opaque_decl | extern_decl
             | func_decl | const_decl | test_decl ;
 
 sig_decl    = "sig" IDENT "{" NL { sig_member NL } "}" ;
 sig_member  = ".." IDENT
             | IDENT type [ "=" expr ] ;
 enum_decl   = "enum" IDENT "{" IDENT { "," IDENT } [ "," ] "}" ;
+union_decl  = "union" IDENT "{" member { "," member } [ "," ] "}" ;
+member      = [ ".." ] name ;
 opaque_decl = "opaque" IDENT ;
 extern_decl = "extern" "func" IDENT params [ type ] ;
 func_decl   = "func" IDENT params [ type ] block ;
@@ -990,10 +1060,11 @@ place       = IDENT { "." IDENT | "[" expr "]" } ;
 for_head    = expr                                 (* while *)
             | IDENT [ "," IDENT ] "in" iterable ;
 iterable    = expr | expr ".." expr ;
-match_arm   = ( "_" | expr { "," expr } ) block ;
+match_arm   = ( "_" | name IDENT | expr { "," expr } ) block ;
 
 expr        = (* precedence climbing per §7 *) ;
 unary       = ( "-" | "!" | "#" | "ready" | "get" ) unary | postfix ;
+is_test     = unary "is" name [ IDENT ] ;          (* the name only in an if *)
 primary     = INT | FLOAT | STR | "true" | "false"
             | IDENT
             | "(" expr ")"

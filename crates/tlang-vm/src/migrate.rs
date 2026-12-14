@@ -256,6 +256,21 @@ impl<H> Migrator<'_, H> {
         ok
     }
 
+    /// The name of `value`'s sig, if `new_ty` is a union it's no longer a
+    /// member of.
+    fn left_union(&self, value: &Value, new_ty: &Ty) -> Option<String> {
+        let (Ty::Union(n), Value::Sig(obj)) = (new_ty, value) else {
+            return None;
+        };
+        let name = &self.old.decls.sig(obj.sig).name;
+        let decls = &self.vm.program().decls;
+        let kept = decls.unions[n.index()]
+            .members
+            .iter()
+            .any(|m| decls.sig(*m).name == *name);
+        (!kept).then(|| name.clone())
+    }
+
     /// `old` (of `old_ty`) as a value of `new_ty`. `current` is what the new
     /// value holds there now: the base a migrated sig is built on.
     fn value(
@@ -295,7 +310,13 @@ impl<H> Migrator<'_, H> {
                 let Value::List(list) = old else { return None };
                 let items = list.items.borrow().clone();
                 let mut migrated = Vec::with_capacity(items.len());
-                for item in &items {
+                for (i, item) in items.iter().enumerate() {
+                    // An element whose sig left its union has no place in
+                    // the list.
+                    if let Some(name) = self.left_union(item, new_elem) {
+                        self.note(format!("dropped {path}[{i}] ({name} left the union)"));
+                        continue;
+                    }
                     // Elements have nothing in the new value to build on.
                     let base = match &**new_elem {
                         Ty::Sig(id) => self.vm.new_sig_by_id(*id).unwrap_or(Value::Unit),
@@ -321,6 +342,12 @@ impl<H> Migrator<'_, H> {
                     .collect();
                 let mut migrated = crate::value::MapData::default();
                 for (k, v) in &entries {
+                    if let Some(name) = self.left_union(v, new_value) {
+                        self.note(format!(
+                            "dropped an entry of {path} ({name} left the union)"
+                        ));
+                        continue;
+                    }
                     let key =
                         self.value(k, old_key, new_key, &Value::Unit, &format!("{path}[]"))?;
                     let base = match &**new_value {
@@ -391,6 +418,34 @@ impl<H> Migrator<'_, H> {
                     None => {
                         self.tasks.insert(Rc::as_ptr(task), None);
                         None
+                    }
+                }
+            }
+            // A union's value keeps its member when the member is still in
+            // it, and takes the default when not. A sig field that became a
+            // union holding that sig keeps its value too.
+            (Ty::Union(_) | Ty::Sig(_), Ty::Union(n)) => {
+                if let Ty::Union(o) = old_ty {
+                    let new_name = &self.vm.program().decls.unions[n.index()].name;
+                    if self.old.decls.unions[o.index()].name != *new_name {
+                        return None;
+                    }
+                }
+                let Value::Sig(old_obj) = old else {
+                    return None;
+                };
+                let name = self.old.decls.sig(old_obj.sig).name.clone();
+                let decls = &self.vm.program().decls;
+                let member = decls.unions[n.index()]
+                    .members
+                    .iter()
+                    .copied()
+                    .find(|m| decls.sig(*m).name == name);
+                match member {
+                    Some(m) => self.value(old, &Ty::Sig(old_obj.sig), &Ty::Sig(m), current, path),
+                    None => {
+                        self.note(format!("reset {path} ({name} left the union)"));
+                        Some(current.clone())
                     }
                 }
             }

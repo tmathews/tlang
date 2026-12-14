@@ -43,6 +43,7 @@ let text = vm.to_text(&floor, &codecs)?;
 | sig | construction with named fields: `vec2(x: 1.0, y: 2.0)` |
 | list, map | a literal: `[1, 2]`, `["a": 1]`, `[:]` |
 | opaque | its name and one string, read by the host's codec: `image("env/rock-03.aseprite")` |
+| union | its member's construction: `door(x: 1, to: "cave.map")` |
 
 `//` comments are allowed. Nothing else is: no names of constants, no
 arithmetic, no calls to functions.
@@ -87,8 +88,9 @@ types. So both ends must have loaded the same types. Compare
 exactly when the bytes mean the same thing.
 
 The hash covers the sig's name, its fields' names and types, every sig,
-enum and opaque those types reach, and each enum's variants in order. A
-change to a function, or to a default, leaves it as it was.
+enum, union and opaque those types reach, each enum's variants in order,
+and each union's members in order. A change to a function, or to a
+default, leaves it as it was.
 
 - Every field is written, defaults included.
 - The same value always gives the same bytes, because maps keep insertion
@@ -111,6 +113,7 @@ The layout, for reference:
 | list | count (LEB128), then each item |
 | map | count (LEB128), then each key and its value |
 | opaque | the codec's string, as a str |
+| union | the member's place in the union (LEB128), then the member |
 
 ## Opaque Values
 
@@ -161,6 +164,14 @@ struct Stamp {
 }
 ```
 
+A field whose type the scripts declare, such as a union of the scripts'
+own sigs, is a `tlang::Value` named by its tl type:
+`#[tl(type = "[thing]")] things: Vec<tlang::Value>`. Read such data with a
+program that includes the scripts. `#[derive(tlang::Union)]` on an enum
+whose variants each hold one `tlang::Sig` struct declares a union from
+Rust: `enum Thing { Door(Door), Slime(Slime) }` is
+`union thing { door, slime }`.
+
 `default` takes a number, bool or string, written as tl writes it.
 `default_tl` takes any tl expression, as source. A field without either
 defaults to its type's own default: 0, false, an empty string or list.
@@ -169,6 +180,23 @@ Keep the struct's Rust `Default` the same, since tl doesn't read it.
 `load_source` compiles T held in memory. `to_script` turns a Rust value
 into a script value, as a native's return value is turned, and
 `from_script` turns one back.
+
+## Building Forms From Types
+
+An editor that shows a value's fields as widgets asks the program what its
+types are, rather than knowing them itself:
+
+```rust
+let kinds = vm.union_members("thing");    // ["door", "slime"]
+let slime = vm.sig_info("slime");         // fields: name, type, required
+let kind = vm.sig_name(&value);           // which member a value is
+vm.set_field(&value, "hp", Value::Int(7));
+```
+
+A field's type comes as a `TypeInfo`: a number, bool or string, an enum
+with its variants, a sig, a union with its members, a list or map of
+those, or another type by name. Adding a sig to a union in the scripts is
+enough for such an editor to offer it.
 
 ## Limits
 

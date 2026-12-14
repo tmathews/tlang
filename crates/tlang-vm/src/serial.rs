@@ -400,6 +400,11 @@ fn sigs_in(program: &Program, ty: &Ty, out: &mut Vec<SigId>) {
                 sigs_in(program, &field.ty, out);
             }
         }
+        Ty::Union(id) => {
+            for m in &program.decls.unions[id.index()].members {
+                sigs_in(program, &Ty::Sig(*m), out);
+            }
+        }
         Ty::List(elem) => sigs_in(program, elem, out),
         Ty::Map(key, value) => {
             sigs_in(program, key, out);
@@ -465,7 +470,8 @@ impl<H> TextSaver<'_, H> {
                     quote(&text)
                 ))
             }
-            (Ty::Sig(_), Value::Sig(obj)) => {
+            // A union writes its member's construction: the name says which.
+            (Ty::Sig(_) | Ty::Union(_), Value::Sig(obj)) => {
                 self.walk.check_sig(obj)?;
                 self.walk.enter(value)?;
                 let def = program.decls.sig(obj.sig);
@@ -714,6 +720,35 @@ impl<H> TextReader<'_, H> {
                 }
             }
             Ty::Sig(id) => self.sig(expr, *id, ty),
+            Ty::Union(id) => {
+                // Any member's construction, by its name.
+                let members = self.vm.program().decls.unions[id.index()].members.clone();
+                let member = match &expr.kind {
+                    ExprKind::Call { callee, .. } => members
+                        .iter()
+                        .copied()
+                        .find(|m| plain(&callee.name) == self.vm.program().decls.sig(*m).name),
+                    _ => None,
+                };
+                match member {
+                    Some(m) => self.sig(expr, m, &Ty::Sig(m)),
+                    None => {
+                        let decls = &self.vm.program().decls;
+                        let names: Vec<String> = members
+                            .iter()
+                            .map(|m| format!("`{}`", decls.sig(*m).name))
+                            .collect();
+                        let union = decls.unions[id.index()].name.clone();
+                        let what = found(expr);
+                        self.error(
+                            expr,
+                            format!("expected a `{union}`, found {what}"),
+                            format!("one of {}", names.join(", ")),
+                        );
+                        None
+                    }
+                }
+            }
             Ty::List(elem) => {
                 let ExprKind::List(items) = &expr.kind else {
                     return self.expected(expr, ty);
@@ -882,6 +917,18 @@ impl<H> ByteSaver<'_, H> {
                     self.walk.steps.pop();
                 }
             }
+            // A union writes its member's place in it, then the member.
+            (Ty::Union(id), Value::Sig(obj)) => {
+                let Some(i) = program.decls.unions[id.index()].index_of(obj.sig) else {
+                    return Err(self.walk.error(format!(
+                        "holds a `{}`, which isn't a member of `{}`",
+                        program.decls.sig(obj.sig).name,
+                        program.decls.ty_name(ty)
+                    )));
+                };
+                put_varint(&mut self.out, i as u64);
+                self.value(value, &Ty::Sig(obj.sig))?;
+            }
             (Ty::List(elem), Value::List(list)) => {
                 self.walk.enter(value)?;
                 let items = list.items.borrow().clone();
@@ -1034,6 +1081,15 @@ impl<H> ByteReader<'_, H> {
                 }
                 self.vm.make_sig(*id, fields)
             }
+            Ty::Union(id) => {
+                let n = self.varint()?;
+                let def = &self.vm.program().decls.unions[id.index()];
+                let Some(&member) = def.members.get(n as usize) else {
+                    let name = def.name.clone();
+                    return Err(self.error(format!("`{name}` has no member {n}")));
+                };
+                self.value(&Ty::Sig(member))?
+            }
             Ty::List(elem) => {
                 let n = self.count(min_size(self.vm.program(), elem))?;
                 let mut items = Vec::with_capacity(n);
@@ -1123,6 +1179,19 @@ fn schema(program: &Program, ty: &Ty, seen: &mut Vec<SigId>, out: &mut String) {
             out.push('{');
             out.push_str(&def.variants.join(","));
             out.push('}');
+        }
+        // Its members in order, since bytes write a member's place.
+        Ty::Union(id) => {
+            let def = &decls.unions[id.index()];
+            out.push_str(&def.name);
+            out.push('<');
+            for (i, m) in def.members.iter().enumerate() {
+                if i > 0 {
+                    out.push('|');
+                }
+                schema(program, &Ty::Sig(*m), seen, out);
+            }
+            out.push('>');
         }
         Ty::List(elem) => {
             out.push('[');

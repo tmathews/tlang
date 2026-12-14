@@ -9,7 +9,11 @@
 //! - `#[derive(tlang::Sig)]`: a Rust struct scripts see as a `sig`, its
 //!   fields in order. Values cross as copies. A field may name its tl
 //!   default: `#[tl(default = 1.0)]` for a number, bool or string, or
-//!   `#[tl(default_tl = "vec2(x: 1.0)")]` for any tl expression.
+//!   `#[tl(default_tl = "vec2(x: 1.0)")]` for any tl expression. A
+//!   `tlang::Value` field takes a type the scripts declare:
+//!   `#[tl(type = "[thing]")]`.
+//! - `#[derive(tlang::Union)]`: a Rust enum of one-sig variants scripts see
+//!   as a `union`.
 //!
 //! tl names are the Rust names in snake case: `Image` is `image`, `Key::Left`
 //! is `key.left`. Doc comments are copied into the prelude.
@@ -158,25 +162,36 @@ pub fn derive_enum(input: TokenStream) -> TokenStream {
     .into()
 }
 
-/// A field's tl default, from `#[tl(default = 1.0)]` (a literal, written as
-/// tl writes it) or `#[tl(default_tl = "...")]` (tl source as it is).
-fn field_default(field: &syn::Field) -> Result<Option<String>, syn::Error> {
-    let mut out = None;
+/// What `#[tl(...)]` says of a field: its tl default, from `default = 1.0`
+/// (a literal, written as tl writes it) or `default_tl = "..."` (tl source
+/// as it is); and its tl type, from `type = "[thing]"`, for a `Value` field
+/// whose type the scripts declare.
+#[derive(Default)]
+struct FieldAttrs {
+    default: Option<String>,
+    ty: Option<String>,
+}
+
+fn field_attrs(field: &syn::Field) -> Result<FieldAttrs, syn::Error> {
+    let mut out = FieldAttrs::default();
+    let string = |value: &syn::Expr, what: &str, meta: &syn::meta::ParseNestedMeta| match value {
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(s),
+            ..
+        }) => Ok(s.value()),
+        _ => Err(meta.error(format!("{what} takes tl source in a string"))),
+    };
     for attr in field.attrs.iter().filter(|a| a.path().is_ident("tl")) {
         attr.parse_nested_meta(|meta| {
             let value: syn::Expr = meta.value()?.parse()?;
             if meta.path.is_ident("default") {
-                out = Some(tl_literal(&value)?);
+                out.default = Some(tl_literal(&value)?);
             } else if meta.path.is_ident("default_tl") {
-                match &value {
-                    syn::Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(s),
-                        ..
-                    }) => out = Some(s.value()),
-                    _ => return Err(meta.error("default_tl takes tl source in a string")),
-                }
+                out.default = Some(string(&value, "default_tl", &meta)?);
+            } else if meta.path.is_ident("type") {
+                out.ty = Some(string(&value, "type", &meta)?);
             } else {
-                return Err(meta.error("expected `default` or `default_tl`"));
+                return Err(meta.error("expected `default`, `default_tl` or `type`"));
             }
             Ok(())
         })?;
@@ -245,16 +260,31 @@ pub fn derive_sig(input: TokenStream) -> TokenStream {
         .map(|f| f.ident.clone().expect("named"))
         .collect();
     let names: Vec<String> = idents.iter().map(|i| i.to_string()).collect();
-    let types: Vec<&Type> = fields.named.iter().map(|f| &f.ty).collect();
     let indices: Vec<usize> = (0..idents.len()).collect();
     let mut defaults = Vec::new();
+    // Each field's tl type, and the declarations it needs: the scripts
+    // declare a `type` given by name.
+    let mut tl_types = Vec::new();
+    let mut tl_decls = Vec::new();
     for f in &fields.named {
-        match field_default(f) {
-            Ok(d) => defaults.push(match d {
-                Some(d) => format!(" = {d}"),
-                None => String::new(),
-            }),
+        let attrs = match field_attrs(f) {
+            Ok(a) => a,
             Err(e) => return e.to_compile_error().into(),
+        };
+        defaults.push(match attrs.default {
+            Some(d) => format!(" = {d}"),
+            None => String::new(),
+        });
+        let rust = &f.ty;
+        match attrs.ty {
+            Some(name) => {
+                tl_types.push(quote! { #name.to_string() });
+                tl_decls.push(quote! {});
+            }
+            None => {
+                tl_types.push(quote! { <#rust as ::tlang::TlType>::tl_name() });
+                tl_decls.push(quote! { <#rust as ::tlang::TlType>::tl_decls(decls); });
+            }
         }
     }
     let name = snake_case(&ty.to_string());
@@ -265,8 +295,8 @@ pub fn derive_sig(input: TokenStream) -> TokenStream {
                 #name.to_string()
             }
             fn tl_decls(decls: &mut ::tlang::TypeDecls) {
-                #(<#types as ::tlang::TlType>::tl_decls(decls);)*
-                let fields = vec![#((#names.to_string(), <#types as ::tlang::TlType>::tl_name())),*];
+                #(#tl_decls)*
+                let fields = vec![#((#names.to_string(), #tl_types)),*];
                 let defaults: &[&str] = &[#(#defaults),*];
                 let mut source = #header.to_string();
                 // Types in a column, as `tlang fmt` lines them up.
@@ -294,6 +324,76 @@ pub fn derive_sig(input: TokenStream) -> TokenStream {
         impl ::tlang::IntoValue for #ty {
             fn into_value(self, cx: &::tlang::NativeCx) -> ::tlang::Value {
                 cx.new_sig(#name, vec![#(::tlang::IntoValue::into_value(self.#idents, cx)),*])
+            }
+        }
+    }
+    .into()
+}
+
+/// A Rust enum as a tl union: each variant holds one `tlang::Sig` struct,
+/// a member. `enum Thing { Door(Door), Slime(Slime) }` is
+/// `union thing { door, slime }`.
+#[proc_macro_derive(Union)]
+pub fn derive_union(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let ty = &input.ident;
+    let Data::Enum(data) = &input.data else {
+        return syn::Error::new(input.span(), "tlang::Union needs an enum")
+            .to_compile_error()
+            .into();
+    };
+    let mut variants = Vec::new();
+    let mut members = Vec::new();
+    for v in &data.variants {
+        match &v.fields {
+            Fields::Unnamed(f) if f.unnamed.len() == 1 => {
+                variants.push(&v.ident);
+                members.push(&f.unnamed[0].ty);
+            }
+            _ => {
+                return syn::Error::new(
+                    v.span(),
+                    "each variant of a tlang::Union holds one sig: `Door(Door)`",
+                )
+                .to_compile_error()
+                .into();
+            }
+        }
+    }
+    if variants.is_empty() {
+        return syn::Error::new(input.span(), "a tlang::Union needs a variant")
+            .to_compile_error()
+            .into();
+    }
+    let name = snake_case(&ty.to_string());
+    let header = format!("{}union {name} {{ ", comment(&docs(&input.attrs)));
+    quote! {
+        impl ::tlang::TlType for #ty {
+            fn tl_name() -> String {
+                #name.to_string()
+            }
+            fn tl_decls(decls: &mut ::tlang::TypeDecls) {
+                #(<#members as ::tlang::TlType>::tl_decls(decls);)*
+                let members: Vec<String> = vec![#(<#members as ::tlang::TlType>::tl_name()),*];
+                decls.add(format!("{}{} }}", #header, members.join(", ")));
+            }
+        }
+        impl ::tlang::FromValue<'_> for #ty {
+            fn from_value(value: &::tlang::Value, cx: &::tlang::NativeCx) -> Self {
+                let name = cx.sig_name(value).unwrap_or_default().to_string();
+                #(
+                    if name == <#members as ::tlang::TlType>::tl_name() {
+                        return #ty::#variants(::tlang::FromValue::from_value(value, cx));
+                    }
+                )*
+                panic!(concat!("expected a member of union ", #name, ", found {:?}"), value)
+            }
+        }
+        impl ::tlang::IntoValue for #ty {
+            fn into_value(self, cx: &::tlang::NativeCx) -> ::tlang::Value {
+                match self {
+                    #(#ty::#variants(member) => ::tlang::IntoValue::into_value(member, cx),)*
+                }
             }
         }
     }

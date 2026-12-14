@@ -154,6 +154,76 @@ func init() game { return game() }";
 }
 
 #[test]
+fn union_values_keep_their_member_by_name() {
+    let before = "
+sig door {
+    to str
+}
+sig slime {
+    hp int = 3
+}
+union thing { door, slime }
+sig game {
+    things [thing]
+    focus  thing
+}
+func init() game { return game(focus: door(to: \"x\")) }
+func setup(g game) {
+    g.things << slime(hp: 1)
+    g.things << door(to: \"cave\")
+    g.focus = slime(hp: 2)
+}";
+    // Members reordered, and one gains a field: each value keeps its own.
+    let after = "
+sig door {
+    to   str
+    open bool = true
+}
+sig slime {
+    hp int = 3
+}
+union thing { slime, door }
+sig game {
+    things [thing]
+    focus  thing
+}
+func init() game { return game() }";
+    let (new, m) = migrate(before, after);
+    assert_eq!(
+        new.describe(root(&m).unwrap()),
+        "game(things: [slime(hp: 1), door(to: \"cave\", open: true)], focus: slime(hp: 2))"
+    );
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+
+    // A member that left the union: its value takes the field's default.
+    let removed = "
+sig door {
+    to str
+}
+sig slime {
+    hp int = 3
+}
+union thing { door }
+sig game {
+    things [thing]
+    focus  thing
+}
+func init() game { return game(focus: door(to: \"start\")) }";
+    let (new, m) = migrate(before, removed);
+    assert_eq!(
+        new.describe(root(&m).unwrap()),
+        "game(things: [door(to: \"cave\")], focus: door(to: \"start\"))"
+    );
+    assert_eq!(
+        m.notes,
+        [
+            "dropped game.things[0] (slime left the union)",
+            "reset game.focus (slime left the union)"
+        ]
+    );
+}
+
+#[test]
 fn shared_objects_stay_shared() {
     let src = format!(
         "{VEC2}

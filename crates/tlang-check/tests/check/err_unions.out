@@ -1,0 +1,119 @@
+error: `door` is in union `twice` twice
+  --> err_unions.tl:17:21
+   |
+17 | union twice { door, door }
+   |               ---- already a member here
+   |                     ^^^^
+
+error: `dir` isn't a sig
+  --> err_unions.tl:18:13
+   |
+18 | union bad { dir, nothing, ..door }
+   |             ^^^
+   |
+   = note: a union's members are sigs
+
+error: unknown sig `nothing`
+  --> err_unions.tl:18:18
+   |
+18 | union bad { dir, nothing, ..door }
+   |                  ^^^^^^^
+
+error: `door` is a sig, not a union
+  --> err_unions.tl:18:27
+   |
+18 | union bad { dir, nothing, ..door }
+   |                           ^^^^^^
+   |
+   = help: a sig is a member as it is: `door`
+
+error: union `loop_b` takes in itself
+  --> err_unions.tl:20:16
+   |
+20 | union loop_b { ..loop_a, slime }
+   |                ^^^^^^^^
+   |
+   = note: a union can't embed itself, directly or through others
+
+error: `thing` is a union, not a sig
+  --> err_unions.tl:21:15
+   |
+21 | union named { thing }
+   |               ^^^^^
+   |
+   = help: to take in its members, embed it: `..thing`
+
+error: match doesn't handle `spawn`
+  --> err_unions.tl:24:8
+   |
+24 |     match t {
+   |           ^
+   |
+   = help: add the missing arms, or a `_` arm
+
+error: `slime` isn't a member of `thing`
+  --> err_unions.tl:29:3
+   |
+29 |         slime {}
+   |         ^^^^^
+   |
+   = note: `thing`'s members are `door`, `spawn`
+
+error: `door` is already matched
+  --> err_unions.tl:31:3
+   |
+28 |         door  {}
+   |         ---- matched here first
+  ...
+31 |         door  {}
+   |         ^^^^
+
+error: only a union's arms name its value
+  --> err_unions.tl:35:3
+   |
+35 |         door d {}
+   |         ^^^^ the value is `int`, not a union
+
+error: `is` tests a union's member
+  --> err_unions.tl:38:5
+   |
+38 |     if n is door {
+   |        ^ this is `int`, not a union
+
+error: a `thing`'s fields are read through its member
+  --> err_unions.tl:40:10
+   |
+40 |     print(t.x)
+   |             ^
+   |
+   = help: match it first: `if t is door m { m.x }`, or a `match` with an arm per member
+
+error: `is` names the value only as an `if`'s whole condition
+  --> err_unions.tl:41:20
+   |
+41 |     var x = t is door d
+   |                       ^
+
+error: mismatched types
+  --> err_unions.tl:42:16
+   |
+42 |     var u thing = slime(x: 1)
+   |                   ^^^^^^^^^^^ `slime` isn't a member of `thing`
+   |
+   = note: `thing`'s members are `door`, `spawn`
+
+error: union `thing` can't be constructed
+  --> err_unions.tl:43:10
+   |
+43 |     var v = thing()
+   |             ^^^^^
+   |
+   = help: construct one of its members, such as `door(...)`: it's a `thing` wherever one is expected
+
+error: `thing` is a union, not a value
+  --> err_unions.tl:44:10
+   |
+44 |     var w = thing
+   |             ^^^^^
+   |
+   = help: construct one of its members, such as `door(...)`: it's a `thing` wherever one is expected

@@ -538,3 +538,224 @@ fn host_struct_fields_take_their_defaults() {
     let text = vm.to_text(&value, &Codecs::new()).unwrap();
     assert_eq!(text, "stamp(piece: \"rock\", kind: \"hurt\")\n");
 }
+
+const THINGS: &str = r#"
+sig door {
+    x  int
+    to str = "cave"
+}
+
+sig spawn {
+    x int
+}
+
+sig slime {
+    x  int
+    hp int = 3
+}
+
+union thing { door, spawn, slime }
+
+sig level {
+    things [thing]
+    focus  thing
+}
+
+func init() level {
+    return level(things: [spawn(x: 48), door(x: 1580, to: "cave.map"), slime(x: 900, hp: 1)])
+}
+
+func first_hp(l level) int {
+    match l.things[2] {
+        slime s { return s.hp }
+        _       { return -1 }
+    }
+    return 0
+}
+"#;
+
+/// A list of mixed things: each written as its member's construction, and
+/// read back as the same member.
+#[test]
+fn a_union_saves_as_its_member() {
+    let mut vm = vm(THINGS);
+    let level = call(&mut vm, "init");
+    let text = vm.to_text(&level, &codecs()).unwrap();
+    assert_eq!(
+        text,
+        "level(things: [spawn(x: 48), door(x: 1580, to: \"cave.map\"), slime(x: 900, hp: 1)])\n"
+    );
+    let (back, warnings) = read(&mut vm, "level", &text).unwrap();
+    assert!(warnings.is_empty(), "{warnings}");
+    assert_eq!(vm.describe(&back), vm.describe(&level));
+    let hp = vm
+        .call(&mut Host::default(), "first_hp", vec![back.clone()])
+        .unwrap();
+    assert_eq!(hp.as_int(), 1);
+
+    // Bytes: each member's place in the union, then its fields.
+    let bytes = vm.encode(&level, &codecs()).unwrap();
+    let decoded = vm
+        .decode(&mut Host::default(), &codecs(), "level", &bytes)
+        .unwrap();
+    assert_eq!(vm.describe(&decoded), vm.describe(&level));
+    let mut bad = bytes.clone();
+    bad[1] = 7; // the first thing's member
+    let err = vm
+        .decode(&mut Host::default(), &codecs(), "level", &bad)
+        .unwrap_err();
+    assert!(
+        err.message.contains("`thing` has no member 7"),
+        "{}",
+        err.message
+    );
+}
+
+#[test]
+fn a_union_reads_only_its_members() {
+    let mut vm = vm(&format!("{THINGS}\nsig rock {{\n    x int\n}}\n"));
+    let err = read(&mut vm, "level", "level(things: [rock(x: 1), 3])").unwrap_err();
+    assert!(err.contains("expected a `thing`, found"), "{err}");
+    assert!(err.contains("one of `door`, `spawn`, `slime`"), "{err}");
+    assert_eq!(err.matches("error:").count(), 2, "{err}");
+}
+
+#[test]
+fn the_schema_hash_follows_a_unions_members() {
+    let hash = |src: &str| vm(src).schema_hash("level").unwrap();
+    let base = hash(THINGS);
+    assert_ne!(
+        base,
+        hash(&THINGS.replace("{ door, spawn, slime }", "{ door, slime, spawn }"))
+    );
+    // A member's fields are part of it.
+    assert_ne!(
+        base,
+        hash(&THINGS.replace(
+            "sig spawn {\n    x int\n}",
+            "sig spawn {\n    x int\n    y int\n}"
+        ))
+    );
+    assert_eq!(base, hash(&THINGS.replace("hp int = 3", "hp int = 4")));
+}
+
+/// A Rust enum of sigs is a union: host data with mixed things.
+#[test]
+fn host_unions_save_as_their_member() {
+    #[derive(Clone, Debug, PartialEq, tlang::Sig)]
+    struct Door {
+        x: i64,
+        #[tl(default = "cave")]
+        to: String,
+    }
+    #[derive(Clone, Debug, PartialEq, tlang::Sig)]
+    struct Slime {
+        x: i64,
+    }
+    #[derive(Clone, Debug, PartialEq, tlang::Union)]
+    enum Thing {
+        Door(Door),
+        Slime(Slime),
+    }
+    #[derive(Clone, Debug, PartialEq, tlang::Sig)]
+    struct Level {
+        things: Vec<Thing>,
+    }
+    use tlang::TlType;
+    let mut decls = tlang::TypeDecls::default();
+    Level::tl_decls(&mut decls);
+    let source = decls.source.join("\n\n");
+    assert!(source.contains("union thing { door, slime }"), "{source}");
+    let script =
+        tlang::load_source("level.tl", &source).unwrap_or_else(|e| panic!("{}", e.render()));
+    let mut runtime = script
+        .start(Natives::<()>::new())
+        .unwrap_or_else(|e| panic!("{}", e.render()));
+    let vm = &mut runtime.vm;
+    let level = Level {
+        things: vec![
+            Thing::Slime(Slime { x: 3 }),
+            Thing::Door(Door {
+                x: 9,
+                to: "cave".into(),
+            }),
+        ],
+    };
+    let value = vm.to_script(level.clone());
+    let text = vm.to_text(&value, &Codecs::new()).unwrap();
+    assert_eq!(text, "level(things: [slime(x: 3), door(x: 9)])\n");
+    assert_eq!(vm.from_script::<Level>(&value), level);
+}
+
+/// A host struct whose field holds the scripts' own union, and the types
+/// an editor builds a form from.
+#[test]
+fn host_fields_take_the_scripts_types() {
+    #[derive(Clone, Debug, tlang::Sig)]
+    struct MapInfo {
+        width: i64,
+        #[tl(type = "[thing]")]
+        things: Vec<Value>,
+    }
+    use tlang::TlType;
+    let mut decls = tlang::TypeDecls::default();
+    MapInfo::tl_decls(&mut decls);
+    let scripts = "
+enum facing { left, right }
+sig door {
+    x    int
+    to   str
+}
+sig slime {
+    x      int
+    facing facing = facing.right
+    hp     int = 3
+}
+union thing { door, slime }
+";
+    let source = format!("{scripts}\n{}", decls.source.join("\n\n"));
+    let script = tlang::load_source("map.tl", &source).unwrap_or_else(|e| panic!("{}", e.render()));
+    let mut runtime = script
+        .start(Natives::<()>::new())
+        .unwrap_or_else(|e| panic!("{}", e.render()));
+    let vm = &mut runtime.vm;
+    let mut sources = SourceMap::default();
+    let file = sources.add(
+        "a.map",
+        "map_info(width: 320, things: [door(x: 1, to: \"cave\"), slime(x: 5)])".to_string(),
+    );
+    let (value, _) = vm
+        .from_text(&mut (), &Codecs::new(), "map_info", file, &sources)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let map: MapInfo = vm.from_script(&value);
+    assert_eq!(map.width, 320);
+    let kinds: Vec<&str> = map.things.iter().filter_map(|t| vm.sig_name(t)).collect();
+    assert_eq!(kinds, ["door", "slime"]);
+
+    // What an editor shows: the union's members, and each one's fields.
+    assert_eq!(vm.union_members("thing").unwrap(), ["door", "slime"]);
+    let slime = vm.sig_info("slime").unwrap();
+    let fields: Vec<(&str, &tlang::TypeInfo, bool)> = slime
+        .fields
+        .iter()
+        .map(|f| (f.name.as_str(), &f.ty, f.required))
+        .collect();
+    let facing = tlang::TypeInfo::Enum("facing".into(), vec!["left".into(), "right".into()]);
+    assert_eq!(
+        fields,
+        [
+            ("x", &tlang::TypeInfo::Int, false),
+            ("facing", &facing, false),
+            ("hp", &tlang::TypeInfo::Int, false)
+        ]
+    );
+    // A str has a default of its own: only opaque fields and some sigs need one.
+    assert!(!vm.sig_info("door").unwrap().fields[1].required);
+    // An editor changes a field, and the text follows.
+    assert!(vm.set_field(&map.things[1], "hp", Value::Int(7)));
+    let text = vm.to_text(&value, &Codecs::new()).unwrap();
+    assert_eq!(
+        text,
+        "map_info(width: 320, things: [door(x: 1, to: \"cave\"), slime(x: 5, hp: 7)])\n"
+    );
+}

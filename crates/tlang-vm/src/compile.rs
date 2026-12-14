@@ -141,7 +141,7 @@ fn const_order(program: &Program) -> Vec<u32> {
                 uses(k, out);
                 uses(v, out);
             }),
-            Unary(_, e) | Convert(e) | Field(e, _) => uses(e, out),
+            Unary(_, e) | Convert(e) | Field(e, _) | IsSig(e, _) => uses(e, out),
             Binary(_, a, b) | Index(a, b) => {
                 uses(a, out);
                 uses(b, out);
@@ -345,6 +345,16 @@ impl<'a> FnCompiler<'a> {
                 self.emit(Op::Str(dst, s))
             }
             Ty::Enum(_) => self.emit(Op::Variant(dst, 0)),
+            // A union's default is its first member's.
+            Ty::Union(u) => {
+                let first = self.program.decls.unions[u.index()].members[0];
+                self.emit(Op::Call {
+                    dst,
+                    func: self.sig_inits[first.index()],
+                    args: self.next,
+                    argc: 0,
+                })
+            }
             Ty::List(_) => self.emit(Op::NewList(dst, 0, 0)),
             Ty::Map(..) => self.emit(Op::NewMap(dst, 0, 0)),
             Ty::Sig(sig) => self.emit(Op::Call {
@@ -816,6 +826,11 @@ impl<'a> FnCompiler<'a> {
                         let s = self.string(s);
                         self.emit(Op::Str(pattern, s))
                     }
+                    hir::Pattern::Sig(sig) => {
+                        self.emit(Op::IsSig(hit, v, sig.0));
+                        jumps.push(self.emit(Op::JumpIf(hit, 0)));
+                        continue;
+                    }
                 };
                 self.emit(Op::Eq(hit, v, pattern));
                 jumps.push(self.emit(Op::JumpIf(hit, 0)));
@@ -1063,6 +1078,11 @@ impl<'a> FnCompiler<'a> {
                 self.span = e.span;
                 self.emit(Op::GetField(dst, obj, *index as u16));
             }
+            K::IsSig(value, sig) => {
+                let obj = self.inside(value);
+                self.span = e.span;
+                self.emit(Op::IsSig(dst, obj, sig.0));
+            }
             K::Index(base, index) => {
                 let list = self.inside_if(quiet(index), base);
                 let i = self.expr(index);
@@ -1141,7 +1161,7 @@ fn quiet(e: &hir::Expr) -> bool {
         K::Call(..) | K::CallValue(..) | K::CallExtern(..) => false,
         // Runs the sig's defaults.
         K::Construct { .. } => false,
-        K::Unary(_, x) | K::Convert(x) | K::Field(x, _) => quiet(x),
+        K::Unary(_, x) | K::Convert(x) | K::Field(x, _) | K::IsSig(x, _) => quiet(x),
         K::Binary(_, a, b) | K::Index(a, b) => quiet(a) && quiet(b),
         K::Slice(a, b, c) => quiet(a) && quiet(b) && quiet(c),
         K::List(items) => items.iter().all(quiet),
@@ -1174,6 +1194,7 @@ fn holds_ref(ty: &Ty) -> bool {
         Ty::Str
         | Ty::Opaque(_)
         | Ty::Sig(_)
+        | Ty::Union(_)
         | Ty::List(_)
         | Ty::Map(..)
         | Ty::Task(_)
@@ -1211,6 +1232,7 @@ fn may_write_ref(op: &Op) -> Option<Reg> {
         // Numbers, bools, enums, function values or nothing; `Return`
         // leaves `Unit` behind.
         Op::Int(..)
+        | Op::IsSig(..)
         | Op::Float(..)
         | Op::Bool(..)
         | Op::Variant(..)
@@ -1375,7 +1397,7 @@ fn expr_literals(e: &hir::Expr, out: &mut Vec<Literal>) {
                 expr_literals(r, out);
             }
         }
-        K::Unary(_, x) | K::Convert(x) | K::Field(x, _) => expr_literals(x, out),
+        K::Unary(_, x) | K::Convert(x) | K::Field(x, _) | K::IsSig(x, _) => expr_literals(x, out),
         K::Index(a, b) => {
             expr_literals(a, out);
             expr_literals(b, out);

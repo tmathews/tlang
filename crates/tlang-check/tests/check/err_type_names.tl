@@ -51,8 +51,8 @@ func apply(x T body, f func(T)) {
 	f(x)
 }
 
-func uses(i icicle, h hero, is [icicle]) {
+func uses(i icicle, h hero, ics [icicle]) {
 	swap_pos(i, h)
 	const f = lowest
-	first_copy(is)
+	first_copy(ics)
 }

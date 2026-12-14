@@ -13,6 +13,7 @@ pub enum Decl {
     Builtin(Ty),
     Sig(SigId),
     Enum(EnumId),
+    Union(UnionId),
     Opaque(OpaqueId),
     Func(FuncId),
     Extern(ExternId),
@@ -60,6 +61,24 @@ pub struct EnumDef {
     pub name: String,
     pub span: Span,
     pub variants: Vec<String>,
+}
+
+pub struct UnionDef {
+    pub name: String,
+    pub span: Span,
+    /// Every member, `..` embeds flattened in, in order. The first gives
+    /// the union's default.
+    pub members: Vec<SigId>,
+}
+
+impl UnionDef {
+    /// A member's place in the union, which bytes write.
+    pub fn index_of(&self, sig: SigId) -> Option<u32> {
+        self.members
+            .iter()
+            .position(|m| *m == sig)
+            .map(|i| i as u32)
+    }
 }
 
 pub struct OpaqueDef {
@@ -221,6 +240,7 @@ pub struct Decls {
     pub names: HashMap<String, Decl>,
     pub sigs: Vec<SigDef>,
     pub enums: Vec<EnumDef>,
+    pub unions: Vec<UnionDef>,
     pub opaques: Vec<OpaqueDef>,
     pub funcs: Vec<FuncDef>,
     pub externs: Vec<ExternDef>,
@@ -247,6 +267,7 @@ impl Decls {
             Ty::Bool => "bool".into(),
             Ty::Str => "str".into(),
             Ty::Enum(id) => self.enums[id.index()].name.clone(),
+            Ty::Union(id) => self.unions[id.index()].name.clone(),
             Ty::Opaque(id) => self.opaques[id.index()].name.clone(),
             Ty::Sig(id) => self.sigs[id.index()].name.clone(),
             Ty::List(elem) => format!("[{}]", self.ty_name(elem)),
@@ -400,6 +421,7 @@ impl Decls {
                 Some(Decl::Builtin(ty)) => ty.clone(),
                 Some(Decl::Sig(id)) => Ty::Sig(*id),
                 Some(Decl::Enum(id)) => Ty::Enum(*id),
+                Some(Decl::Union(id)) => Ty::Union(*id),
                 Some(Decl::Opaque(id)) => Ty::Opaque(*id),
                 Some(Decl::Func(_) | Decl::Extern(_)) => {
                     errors.push(
@@ -417,9 +439,11 @@ impl Decls {
                 }
                 None => {
                     let types = self.names.iter().filter_map(|(n, d)| match d {
-                        Decl::Builtin(_) | Decl::Sig(_) | Decl::Enum(_) | Decl::Opaque(_) => {
-                            Some(n.as_str())
-                        }
+                        Decl::Builtin(_)
+                        | Decl::Sig(_)
+                        | Decl::Enum(_)
+                        | Decl::Union(_)
+                        | Decl::Opaque(_) => Some(n.as_str()),
                         _ => None,
                     });
                     errors.push(self.unknown("type", &name.name, name.span, types));
@@ -556,6 +580,7 @@ pub fn collect(files: &[ast::File], diags: &mut Vec<Diagnostic>) -> Decls {
     // in any order.
     let mut sig_asts = Vec::new();
     let mut enum_asts = Vec::new();
+    let mut union_asts = Vec::new();
     let mut func_asts = Vec::new();
     let mut extern_asts = Vec::new();
     for (file_index, file) in files.iter().enumerate() {
@@ -589,6 +614,16 @@ pub fn collect(files: &[ast::File], diags: &mut Vec<Diagnostic>) -> Decls {
                     });
                     enum_asts.push(e);
                     (&e.name, Decl::Enum(id))
+                }
+                ast::Item::Union(u) => {
+                    let id = UnionId(decls.unions.len() as u32);
+                    decls.unions.push(UnionDef {
+                        name: qualified(&u.name.name),
+                        span: u.name.span,
+                        members: Vec::new(),
+                    });
+                    union_asts.push((u, ns.clone()));
+                    (&u.name, Decl::Union(id))
                 }
                 ast::Item::Opaque(o) => {
                     let id = OpaqueId(decls.opaques.len() as u32);
@@ -674,6 +709,8 @@ pub fn collect(files: &[ast::File], diags: &mut Vec<Diagnostic>) -> Decls {
         decls.enums[id].variants = e.variants.iter().map(|v| v.name.clone()).collect();
     }
 
+    resolve_unions(&mut decls, &union_asts, diags);
+
     let mut resolver = SigResolver {
         state: vec![State::Todo; sig_asts.len()],
         asts: &sig_asts,
@@ -702,6 +739,130 @@ pub fn collect(files: &[ast::File], diags: &mut Vec<Diagnostic>) -> Decls {
         decls.externs[id].ret = ret;
     }
     decls
+}
+
+/// Each union's members: its sigs, with `..` embeds' members flattened in
+/// where they're written. An embed of an embed is followed; a union reaching
+/// itself is an error.
+fn resolve_unions(
+    decls: &mut Decls,
+    asts: &[(&ast::UnionDecl, Option<String>)],
+    diags: &mut Vec<Diagnostic>,
+) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum State {
+        Todo,
+        Busy,
+        Done,
+    }
+    fn resolve(
+        decls: &mut Decls,
+        asts: &[(&ast::UnionDecl, Option<String>)],
+        state: &mut [State],
+        id: usize,
+        diags: &mut Vec<Diagnostic>,
+    ) {
+        if state[id] != State::Todo {
+            return;
+        }
+        state[id] = State::Busy;
+        let (u, ns) = &asts[id];
+        // Each member with where it was written, for duplicates.
+        let mut members: Vec<(SigId, Span)> = Vec::new();
+        let mut add = |sig: SigId, span: Span, decls: &Decls, diags: &mut Vec<Diagnostic>| {
+            if let Some((_, first)) = members.iter().find(|(m, _)| *m == sig) {
+                diags.push(
+                    Diagnostic::error(format!(
+                        "`{}` is in union `{}` twice",
+                        decls.sig(sig).name,
+                        u.name.name
+                    ))
+                    .with_label(Label::primary(span, ""))
+                    .with_label(Label::secondary(*first, "already a member here")),
+                );
+            } else {
+                members.push((sig, span));
+            }
+        };
+        for member in &u.members {
+            match member {
+                ast::UnionMember::Sig(name) => match decls.lookup(&name.name, ns.as_deref()) {
+                    Some(Decl::Sig(sig)) => {
+                        let sig = *sig;
+                        add(sig, name.span, decls, diags);
+                    }
+                    Some(Decl::Union(_)) => diags.push(
+                        Diagnostic::error(format!("`{}` is a union, not a sig", name.name))
+                            .with_label(Label::primary(name.span, ""))
+                            .with_note(format!(
+                                "help: to take in its members, embed it: `..{}`",
+                                name.name
+                            )),
+                    ),
+                    Some(_) => diags.push(
+                        Diagnostic::error(format!("`{}` isn't a sig", name.name))
+                            .with_label(Label::primary(name.span, ""))
+                            .with_note("a union's members are sigs"),
+                    ),
+                    None => {
+                        let sigs = decls.names.iter().filter_map(|(n, d)| match d {
+                            Decl::Sig(_) => Some(n.as_str()),
+                            _ => None,
+                        });
+                        diags.push(decls.unknown("sig", &name.name, name.span, sigs));
+                    }
+                },
+                ast::UnionMember::Embed { name, span } => {
+                    match decls.lookup(&name.name, ns.as_deref()).cloned() {
+                        Some(Decl::Union(other)) => {
+                            if state[other.index()] == State::Busy {
+                                diags.push(
+                                    Diagnostic::error(format!(
+                                        "union `{}` takes in itself",
+                                        u.name.name
+                                    ))
+                                    .with_label(Label::primary(*span, ""))
+                                    .with_note(
+                                        "a union can't embed itself, directly or through others",
+                                    ),
+                                );
+                                continue;
+                            }
+                            resolve(decls, asts, state, other.index(), diags);
+                            for sig in decls.unions[other.index()].members.clone() {
+                                add(sig, *span, decls, diags);
+                            }
+                        }
+                        Some(Decl::Sig(_)) => diags.push(
+                            Diagnostic::error(format!("`{}` is a sig, not a union", name.name))
+                                .with_label(Label::primary(*span, ""))
+                                .with_note(format!(
+                                    "help: a sig is a member as it is: `{}`",
+                                    name.name
+                                )),
+                        ),
+                        Some(_) => diags.push(
+                            Diagnostic::error(format!("`{}` isn't a union", name.name))
+                                .with_label(Label::primary(*span, "")),
+                        ),
+                        None => {
+                            let unions = decls.names.iter().filter_map(|(n, d)| match d {
+                                Decl::Union(_) => Some(n.as_str()),
+                                _ => None,
+                            });
+                            diags.push(decls.unknown("union", &name.name, name.span, unions));
+                        }
+                    }
+                }
+            }
+        }
+        decls.unions[id].members = members.into_iter().map(|(m, _)| m).collect();
+        state[id] = State::Done;
+    }
+    let mut state = vec![State::Todo; asts.len()];
+    for id in 0..asts.len() {
+        resolve(decls, asts, &mut state, id, diags);
+    }
 }
 
 fn duplicate(what: &str, name: &str, span: Span, first: Span) -> Diagnostic {
@@ -1004,11 +1165,14 @@ impl SigResolver<'_> {
 /// Every reference cycle at runtime passes through one: only named types
 /// can refer to themselves.
 fn compute_recursive(decls: &mut Decls) {
-    fn sigs_in(ty: &Ty, out: &mut Vec<SigId>) {
+    fn sigs_in(decls: &Decls, ty: &Ty, out: &mut Vec<SigId>) {
         match ty {
             Ty::Sig(id) => out.push(*id),
+            // A union field can hold any member, so a cycle can run through
+            // one without a list.
+            Ty::Union(id) => out.extend(&decls.unions[id.index()].members),
             // A task holds its result.
-            Ty::List(elem) | Ty::Map(_, elem) | Ty::Task(elem) => sigs_in(elem, out),
+            Ty::List(elem) | Ty::Map(_, elem) | Ty::Task(elem) => sigs_in(decls, elem, out),
             // A function value holds no data, and opaques belong to the host.
             _ => {}
         }
@@ -1020,7 +1184,7 @@ fn compute_recursive(decls: &mut Decls) {
         .map(|sig| {
             let mut out = Vec::new();
             for field in &sig.fields {
-                sigs_in(&field.ty, &mut out);
+                sigs_in(decls, &field.ty, &mut out);
             }
             out
         })
@@ -1127,6 +1291,11 @@ fn compute_required(decls: &mut Decls) {
                     match ty {
                         Ty::Opaque(_) => false,
                         Ty::Sig(inner) => required(decls, *inner, memo, visiting).is_empty(),
+                        // A union's default is its first member's.
+                        Ty::Union(u) => decls.unions[u.index()]
+                            .members
+                            .first()
+                            .is_some_and(|m| required(decls, *m, memo, visiting).is_empty()),
                         _ => true,
                     }
                 };

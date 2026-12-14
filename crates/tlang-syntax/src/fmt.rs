@@ -215,7 +215,7 @@ impl<'a> Printer<'a> {
             }
             Item::Const(binding) => self.scan_binding(binding),
             Item::Test(test) => self.scan_block(&test.body),
-            Item::Enum(_) | Item::Opaque(_) => {}
+            Item::Enum(_) | Item::Union(_) | Item::Opaque(_) => {}
         }
     }
 
@@ -606,7 +606,9 @@ impl<'a> Printer<'a> {
         };
         let none = unary
             || matches!(prev.kind, LParen | LBracket | Dot | DotDot | ColonColon)
-            || matches!(token.kind, RParen | RBracket | Comma | Dot | DotDot | Colon)
+            || matches!(token.kind, RParen | RBracket | Comma | Dot | Colon)
+            // A range's `..` hugs its start; an embed's follows a space.
+            || token.kind == DotDot && ends_operand(p)
             || token.kind == ColonColon && matches!(prev.kind, Ident(_))
             || token.kind == LParen && matches!(prev.kind, Ident(_) | RParen | RBracket | Func)
             || token.kind == LBracket

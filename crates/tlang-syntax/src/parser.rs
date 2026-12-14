@@ -329,6 +329,7 @@ impl Parser<'_> {
         match self.peek() {
             TokenKind::Sig => self.sig_decl().map(Item::Sig),
             TokenKind::Enum => self.enum_decl().map(Item::Enum),
+            TokenKind::Union => self.union_decl().map(Item::Union),
             TokenKind::Opaque => {
                 let start = self.bump().span;
                 let name = self.ident("a type name")?;
@@ -450,6 +451,41 @@ impl Parser<'_> {
         Ok(EnumDecl {
             name,
             variants,
+            span: start.to(end),
+        })
+    }
+
+    fn union_decl(&mut self) -> PResult<UnionDecl> {
+        let start = self.bump().span;
+        let name = self.ident("a union name")?;
+        let open = self.expect(TokenKind::LBrace)?;
+        self.skip_newlines();
+        let mut members = Vec::new();
+        while !self.at(&TokenKind::RBrace) {
+            if self.at(&TokenKind::DotDot) {
+                let from = self.bump().span;
+                let other = self.path("a union")?;
+                let span = from.to(other.span);
+                members.push(UnionMember::Embed { name: other, span });
+            } else {
+                members.push(UnionMember::Sig(self.path("a sig")?));
+            }
+            self.skip_newlines();
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+            self.skip_newlines();
+        }
+        let end = self.expect_close(TokenKind::RBrace, open)?;
+        if members.is_empty() {
+            self.report(
+                Diagnostic::error("a union needs at least one member")
+                    .with_label(Label::primary(name.span, "")),
+            );
+        }
+        Ok(UnionDecl {
+            name,
+            members,
             span: start.to(end),
         })
     }
@@ -945,6 +981,13 @@ impl Parser<'_> {
             && self.nth(1) == &TokenKind::LBrace
         {
             Pattern::Wildcard(self.bump().span)
+        } else if matches!(self.peek(), TokenKind::Ident(_) | TokenKind::ColonColon)
+            && self.binds_member()
+        {
+            // `door d {`: a union member and a name for it.
+            let member = self.path("a member")?;
+            let name = self.ident("a name")?;
+            Pattern::Bind { member, name }
         } else {
             let mut values = vec![self.expr()?];
             while self.eat(&TokenKind::Comma) {
@@ -967,9 +1010,45 @@ impl Parser<'_> {
         self.expr_bp(0)
     }
 
+    /// Whether a match arm here is `member name {`: a name, maybe
+    /// qualified, then another name, then the block.
+    fn binds_member(&self) -> bool {
+        let mut i = 0;
+        if self.nth(i) == &TokenKind::ColonColon {
+            i += 1;
+        }
+        if !matches!(self.nth(i), TokenKind::Ident(_)) {
+            return false;
+        }
+        i += 1;
+        if self.nth(i) == &TokenKind::ColonColon {
+            i += 2;
+        }
+        matches!(self.nth(i), TokenKind::Ident(_)) && self.nth(i + 1) == &TokenKind::LBrace
+    }
+
     fn expr_bp(&mut self, min_bp: u8) -> PResult<Expr> {
         let mut lhs = self.unary()?;
         let mut prev_comparison: Option<Span> = None;
+        // `v is door`, `v is door d`: binds as a comparison does.
+        if self.at(&TokenKind::Is) && min_bp <= 3 {
+            self.bump();
+            let member = self.path("a union member")?;
+            let name = match self.peek() {
+                TokenKind::Ident(_) => Some(self.ident("a name")?),
+                _ => None,
+            };
+            let span = lhs.span.to(self.prev_span());
+            lhs = Expr {
+                kind: ExprKind::Is {
+                    value: Box::new(lhs),
+                    member,
+                    name,
+                },
+                span,
+            };
+            prev_comparison = Some(span);
+        }
         while let Some((op, bp)) = binary_op(self.peek()) {
             if bp < min_bp {
                 break;

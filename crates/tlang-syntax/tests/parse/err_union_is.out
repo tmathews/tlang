@@ -1,0 +1,5 @@
+error: expected a union member, found `{`
+ --> err_union_is.tl:2:10
+  |
+2 |     if t is {
+  |             ^ expected a union member

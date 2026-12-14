@@ -113,6 +113,8 @@ pub enum Op {
     /// A new sig with every field `Unit`; init functions fill them.
     NewSig(Reg, u32, u16),
     GetField(Reg, Reg, u16),
+    /// dst, value, sig: whether a union's value is that member's sig.
+    IsSig(Reg, Reg, u32),
     /// `GetField` of a sig, list or map without holding it
     /// (`Value::SigRef`), for a register the following instructions only
     /// look inside: no count to raise now and lower later. The compiler

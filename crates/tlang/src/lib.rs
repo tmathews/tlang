@@ -13,11 +13,12 @@ use tlang_check::ty::Ty;
 pub use tlang_syntax::{Diagnostic, SourceMap, format, format_markdown, render};
 
 pub use tlang_check::Program;
-pub use tlang_macros::{Enum, Opaque, Script, Sig, host_api};
+pub use tlang_macros::{Enum, Opaque, Script, Sig, Union, host_api};
 pub use tlang_vm::{
-    Callback, Codecs, Completer, FromValue, IntoValue, Migration, NativeCx, NativeDef, Natives,
-    RuntimeError, SerialError, SigShape, Signature, Task, TaskValue, TlArgs, TlRet, TlType,
-    TypeDecls, Value, Vm, collect_cycles, function_seeds, migrate, prelude_source, tracked_sigs,
+    Callback, Codecs, Completer, FieldInfo, FromValue, IntoValue, Migration, NativeCx, NativeDef,
+    Natives, RuntimeError, SerialError, SigInfo, SigShape, Signature, Task, TaskValue, TlArgs,
+    TlRet, TlType, TypeDecls, TypeInfo, Value, Vm, collect_cycles, function_seeds, migrate,
+    prelude_source, tracked_sigs,
 };
 pub use watch::Watcher;
 

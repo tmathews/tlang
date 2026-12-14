@@ -5,25 +5,26 @@ if exists("b:current_syntax")
   finish
 endif
 
-syn keyword tlangDecl        sig enum opaque extern func var const test namespace
+syn keyword tlangDecl        sig enum union opaque extern func var const test namespace
 syn keyword tlangConditional if else match
 syn keyword tlangRepeat      for in
 syn keyword tlangStatement   return break continue defer
 syn keyword tlangException   assert fail
 syn keyword tlangBoolean     true false
 syn keyword tlangType        int float bool str task
-syn keyword tlangOperator    ready get
+syn keyword tlangOperator    ready get is
 
 " Names: what a declaration introduces, calls and constructions, ui::name
 syn match tlangCall      "\<\h\w*\ze\s*("
-syn match tlangTypeDef   "\%(\<\%(sig\|enum\|opaque\)\s\+\)\@<=\h\w*"
+syn match tlangTypeDef   "\%(\<\%(sig\|enum\|union\|opaque\)\s\+\)\@<=\h\w*"
 syn match tlangFuncDef   "\%(\<func\s\+\)\@<=\h\w*"
 syn match tlangNamespace "\<\h\w*\ze::"
 syn match tlangConstant  "\<\u[A-Z0-9_]\+\>"
 
 syn match tlangOperator  "<<\|#\|\.\."
-" `..body` in a sig embeds body's fields
+" `..body` in a sig embeds body's fields; `..other` in a union, its members
 syn match tlangEmbed     "^\s*\zs\.\.\h\w*"
+syn match tlangEmbed     "\%({\|,\)\s*\zs\.\.\h\w*"
 
 " Numbers: 1_000 0xff 0b1010 1.5 1e-3 2.5e10
 syn match tlangNumber "\<\d[0-9_]*\>"

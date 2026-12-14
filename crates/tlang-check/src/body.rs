@@ -301,6 +301,28 @@ impl FnChecker<'_> {
         if expr.ty == *expected || expr.ty.is_error() || expected.is_error() {
             return expr;
         }
+        // A member is its union wherever the union is expected: the value
+        // is the same sig reference, only its type widens.
+        if let (Ty::Sig(sig), Ty::Union(union)) = (&expr.ty, expected) {
+            if self.decls.unions[union.index()].index_of(*sig).is_some() {
+                return hir::Expr {
+                    ty: expected.clone(),
+                    ..expr
+                };
+            }
+            let diag = Diagnostic::error("mismatched types")
+                .with_label(Label::primary(
+                    expr.span,
+                    format!(
+                        "`{}` isn't a member of `{}`",
+                        self.ty_name(&expr.ty),
+                        self.ty_name(expected)
+                    ),
+                ))
+                .with_note(self.members_note(*union));
+            self.error(diag);
+            return expr;
+        }
         if func_fits(self.decls, &expr.ty, expected) {
             // Anything passed through the expected type also fits the
             // value's own: record the flow, so the value's functions get
@@ -405,13 +427,7 @@ impl FnChecker<'_> {
             ast::StmtKind::If {
                 branches,
                 else_block,
-            } => hir::Stmt::If {
-                branches: branches
-                    .iter()
-                    .map(|(cond, block)| (self.condition(cond), self.block(block)))
-                    .collect(),
-                else_block: else_block.as_ref().map(|b| self.block(b)),
-            },
+            } => self.if_stmt(branches, else_block.as_ref()),
             ast::StmtKind::For { head, body } => self.for_stmt(head, body),
             ast::StmtKind::Block(body) => hir::Stmt::Block(self.block(body)),
             ast::StmtKind::Match { value, arms } => self.match_stmt(value, arms),
@@ -646,6 +662,7 @@ impl FnChecker<'_> {
                             )),
                     );
                 }
+                Some(elem) if self.widens(&source_ty, &elem) => {}
                 Some(elem) => self.require(&source_ty, &elem, source_span),
                 None if list.ty.is_error() => {}
                 None => {
@@ -668,7 +685,7 @@ impl FnChecker<'_> {
         match target_h.ty.clone() {
             Ty::List(elem) => {
                 self.check_list_mutable(target);
-                if source_ty == *elem || source_ty.is_error() {
+                if source_ty == *elem || source_ty.is_error() || self.widens(&source_ty, &elem) {
                     return Some(hir::Stmt::Transfer(hir::Transfer::Push {
                         list: target_h,
                         value: source,
@@ -698,7 +715,9 @@ impl FnChecker<'_> {
             target_ty => match source {
                 hir::Source::Remove { list, index } => {
                     let target_h = self.place(target);
-                    self.require(&source_ty, &target_ty, source_span);
+                    if !self.widens(&source_ty, &target_ty) {
+                        self.require(&source_ty, &target_ty, source_span);
+                    }
                     Some(hir::Stmt::Transfer(hir::Transfer::Into {
                         target: target_h,
                         list,
@@ -803,6 +822,9 @@ impl FnChecker<'_> {
 
     fn match_stmt(&mut self, value: &ast::Expr, arms: &[ast::MatchArm]) -> hir::Stmt {
         let value = self.expr(value, None);
+        if let Ty::Union(union) = value.ty {
+            return self.union_match(value, union, arms);
+        }
         let enum_id = match &value.ty {
             Ty::Enum(id) => Some(*id),
             Ty::Int | Ty::Str | Ty::Error => None,
@@ -836,6 +858,17 @@ impl FnChecker<'_> {
                         wildcard = Some(*span);
                         default = Some(block);
                     }
+                }
+                ast::Pattern::Bind { member, .. } => {
+                    if !value.ty.is_error() {
+                        let name = self.ty_name(&value.ty);
+                        self.simple_error(
+                            member.span,
+                            "only a union's arms name its value",
+                            format!("the value is `{name}`, not a union"),
+                        );
+                    }
+                    self.block(&arm.body);
                 }
                 ast::Pattern::Values(values) => {
                     let mut patterns = Vec::new();
@@ -905,6 +938,308 @@ impl FnChecker<'_> {
             arms: out_arms,
             default,
             exhaustive,
+        }
+    }
+
+    // ---- Unions ----
+
+    /// Whether a value of `from` is a `to` as it is: a member sig into its
+    /// union.
+    fn widens(&self, from: &Ty, to: &Ty) -> bool {
+        match (from, to) {
+            (Ty::Sig(sig), Ty::Union(union)) => {
+                self.decls.unions[union.index()].index_of(*sig).is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// "help: construct a member", for a union used as a value.
+    fn construct_member_help(&self, union: UnionId) -> String {
+        let def = &self.decls.unions[union.index()];
+        let first = def.members.first().map_or("", |m| &self.decls.sig(*m).name);
+        format!(
+            "help: construct one of its members, such as `{first}(...)`: it's a `{}` wherever one is expected",
+            def.name
+        )
+    }
+
+    /// "its members are ...", for a sig that isn't one.
+    fn members_note(&self, union: UnionId) -> String {
+        let def = &self.decls.unions[union.index()];
+        let names: Vec<String> = def
+            .members
+            .iter()
+            .map(|m| format!("`{}`", self.decls.sig(*m).name))
+            .collect();
+        format!("`{}`'s members are {}", def.name, names.join(", "))
+    }
+
+    /// The member of `union` that `name` names, or an error.
+    fn member(&mut self, union: UnionId, name: &str, span: Span) -> Option<SigId> {
+        match self.decls.lookup(name, self.ns.as_deref()) {
+            Some(Decl::Sig(sig)) => {
+                let sig = *sig;
+                if self.decls.unions[union.index()].index_of(sig).is_some() {
+                    return Some(sig);
+                }
+                let diag = Diagnostic::error(format!(
+                    "`{name}` isn't a member of `{}`",
+                    self.decls.unions[union.index()].name
+                ))
+                .with_label(Label::primary(span, ""))
+                .with_note(self.members_note(union));
+                self.error(diag);
+            }
+            _ => {
+                let def = &self.decls.unions[union.index()];
+                let members = def.members.iter().map(|m| self.decls.sig(*m).name.as_str());
+                let diag = self.decls.unknown("member", name, span, members);
+                self.error(diag.with_note(self.members_note(union)));
+            }
+        }
+        None
+    }
+
+    /// A local the checker makes: no name in scope.
+    fn hidden_local(&mut self, ty: Ty, span: Span) -> LocalId {
+        let id = LocalId(self.locals.len() as u32);
+        self.locals.push(hir::Local {
+            name: String::new(),
+            ty,
+            kind: LocalKind::Const,
+            span,
+        });
+        id
+    }
+
+    /// An arm's block, with `name` bound to the matched value as `member`
+    /// first: `value` is the hidden local holding it.
+    fn member_arm(
+        &mut self,
+        value: LocalId,
+        member: SigId,
+        name: Option<&ast::Ident>,
+        body: &ast::Block,
+    ) -> hir::Block {
+        self.scopes.push(Vec::new());
+        let mut stmts = Vec::new();
+        if let Some(name) = name {
+            let ty = Ty::Sig(member);
+            if let Some(local) = self.declare(&name.name, name.span, ty.clone(), LocalKind::Const) {
+                let span = name.span;
+                stmts.push(hir::Stmt::Let(
+                    local,
+                    hir::Expr {
+                        kind: hir::ExprKind::Local(value),
+                        ty,
+                        span,
+                    },
+                ));
+            }
+        }
+        stmts.push(hir::Stmt::Block(self.block(body)));
+        self.scopes.pop();
+        hir::Block { stmts }
+    }
+
+    /// `match` on a union: arms by member, each naming the value as that
+    /// member if it likes. Every member needs an arm, or a `_` arm last.
+    fn union_match(
+        &mut self,
+        value: hir::Expr,
+        union: UnionId,
+        arms: &[ast::MatchArm],
+    ) -> hir::Stmt {
+        let span = value.span;
+        let held = self.hidden_local(value.ty.clone(), span);
+        let mut seen: Vec<(SigId, Span)> = Vec::new();
+        let mut out_arms = Vec::new();
+        let mut default = None;
+        let mut wildcard: Option<Span> = None;
+        for arm in arms {
+            if let Some(w) = wildcard {
+                self.error(
+                    Diagnostic::error("unreachable match arm")
+                        .with_label(Label::primary(arm.span, ""))
+                        .with_label(Label::secondary(w, "`_` above already matches everything")),
+                );
+            }
+            // The members this arm takes, and the name it gives.
+            let (members, name): (Vec<(&str, Span)>, Option<&ast::Ident>) = match &arm.pattern {
+                ast::Pattern::Wildcard(span) => {
+                    let block = self.block(&arm.body);
+                    if wildcard.is_none() {
+                        wildcard = Some(*span);
+                        default = Some(block);
+                    }
+                    continue;
+                }
+                ast::Pattern::Bind { member, name } => {
+                    (vec![(member.name.as_str(), member.span)], Some(name))
+                }
+                ast::Pattern::Values(values) => {
+                    let mut members = Vec::new();
+                    for v in values {
+                        match &v.kind {
+                            ast::ExprKind::Name(n) => members.push((n.as_str(), v.span)),
+                            _ => self.simple_error(
+                                v.span,
+                                "invalid match pattern",
+                                "a union's arms are its members, by name",
+                            ),
+                        }
+                    }
+                    (members, None)
+                }
+            };
+            let mut ids = Vec::new();
+            for (member, at) in members {
+                let Some(sig) = self.member(union, member, at) else {
+                    continue;
+                };
+                if let Some((_, first)) = seen.iter().find(|(s, _)| *s == sig) {
+                    let first = *first;
+                    self.error(
+                        Diagnostic::error(format!("`{member}` is already matched"))
+                            .with_label(Label::primary(at, ""))
+                            .with_label(Label::secondary(first, "matched here first")),
+                    );
+                    continue;
+                }
+                seen.push((sig, at));
+                ids.push(sig);
+            }
+            // A name needs one member to have its type.
+            let block = match ids.as_slice() {
+                [only] => self.member_arm(held, *only, name, &arm.body),
+                _ => self.block(&arm.body),
+            };
+            out_arms.push((ids.into_iter().map(hir::Pattern::Sig).collect(), block));
+        }
+        let mut exhaustive = false;
+        if wildcard.is_none() {
+            let def = &self.decls.unions[union.index()];
+            let missing: Vec<String> = def
+                .members
+                .iter()
+                .filter(|m| !seen.iter().any(|(s, _)| s == *m))
+                .map(|m| format!("`{}`", self.decls.sig(*m).name))
+                .collect();
+            if missing.is_empty() {
+                exhaustive = true;
+            } else {
+                self.error(
+                    Diagnostic::error(format!("match doesn't handle {}", missing.join(", ")))
+                        .with_label(Label::primary(span, ""))
+                        .with_note("help: add the missing arms, or a `_` arm"),
+                );
+            }
+        }
+        hir::Stmt::Block(hir::Block {
+            stmts: vec![
+                hir::Stmt::Let(held, value),
+                hir::Stmt::Match {
+                    value: hir::Expr {
+                        kind: hir::ExprKind::Local(held),
+                        ty: Ty::Union(union),
+                        span,
+                    },
+                    arms: out_arms,
+                    default,
+                    exhaustive,
+                },
+            ],
+        })
+    }
+
+    /// `v is m`: the value, checked to be a union's, and the member.
+    fn is_test(&mut self, value: &ast::Expr, member: &ast::Ident) -> Option<(hir::Expr, SigId)> {
+        let value = self.expr(value, None);
+        match value.ty {
+            Ty::Union(union) => {
+                let sig = self.member(union, &member.name, member.span)?;
+                Some((value, sig))
+            }
+            Ty::Error => None,
+            _ => {
+                let name = self.ty_name(&value.ty);
+                self.simple_error(
+                    value.span,
+                    "`is` tests a union's member",
+                    format!("this is `{name}`, not a union"),
+                );
+                None
+            }
+        }
+    }
+
+    /// `if` and `else if`s. A branch whose condition is `v is m n` becomes
+    /// a `match` on `v` in the `else` of the branches before it, with the
+    /// rest of the chain as its `_` arm, so `n` is bound only in its block.
+    fn if_stmt(
+        &mut self,
+        branches: &[(ast::Expr, ast::Block)],
+        else_block: Option<&ast::Block>,
+    ) -> hir::Stmt {
+        let mut done = Vec::new();
+        for (i, (cond, block)) in branches.iter().enumerate() {
+            if let ast::ExprKind::Is {
+                value,
+                member,
+                name: Some(name),
+            } = &cond.kind
+            {
+                let tested = self.is_test(value, member);
+                let rest = if i + 1 < branches.len() {
+                    Some(hir::Block {
+                        stmts: vec![self.if_stmt(&branches[i + 1..], else_block)],
+                    })
+                } else {
+                    else_block.map(|b| self.block(b))
+                };
+                let lowered = match tested {
+                    Some((value, sig)) => {
+                        let span = value.span;
+                        let ty = value.ty.clone();
+                        let held = self.hidden_local(ty.clone(), span);
+                        let arm = self.member_arm(held, sig, Some(name), block);
+                        hir::Stmt::Block(hir::Block {
+                            stmts: vec![
+                                hir::Stmt::Let(held, value),
+                                hir::Stmt::Match {
+                                    value: hir::Expr {
+                                        kind: hir::ExprKind::Local(held),
+                                        ty,
+                                        span,
+                                    },
+                                    arms: vec![(vec![hir::Pattern::Sig(sig)], arm)],
+                                    default: Some(rest.unwrap_or_default()),
+                                    exhaustive: false,
+                                },
+                            ],
+                        })
+                    }
+                    None => {
+                        self.block(block);
+                        hir::Stmt::Block(rest.unwrap_or_default())
+                    }
+                };
+                if done.is_empty() {
+                    return lowered;
+                }
+                return hir::Stmt::If {
+                    branches: done,
+                    else_block: Some(hir::Block {
+                        stmts: vec![lowered],
+                    }),
+                };
+            }
+            done.push((self.condition(cond), self.block(block)));
+        }
+        hir::Stmt::If {
+            branches: done,
+            else_block: else_block.map(|b| self.block(b)),
         }
     }
 
@@ -1045,6 +1380,23 @@ impl FnChecker<'_> {
                     ty,
                 )
             }
+            ast::ExprKind::Is {
+                value,
+                member,
+                name,
+            } => {
+                if let Some(name) = name {
+                    self.simple_error(
+                        name.span,
+                        "`is` names the value only as an `if`'s whole condition",
+                        "",
+                    );
+                }
+                match self.is_test(value, member) {
+                    Some((value, sig)) => (hir::ExprKind::IsSig(Box::new(value), sig), Ty::Bool),
+                    None => (hir::ExprKind::Error, Ty::Bool),
+                }
+            }
         };
         hir::Expr {
             kind,
@@ -1102,6 +1454,9 @@ impl FnChecker<'_> {
                 Diagnostic::error(format!("`{name}` is a type, not a value"))
                     .with_label(Label::primary(span, ""))
             }
+            Some(Decl::Union(id)) => Diagnostic::error(format!("`{name}` is a union, not a value"))
+                .with_label(Label::primary(span, ""))
+                .with_note(self.construct_member_help(*id)),
             None => {
                 let locals: Vec<&str> = self
                     .scopes
@@ -1378,6 +1733,24 @@ impl FnChecker<'_> {
                 self.error(diag);
             }
             Ty::Error => {}
+            Ty::Union(id) => {
+                let def = &self.decls.unions[id.index()];
+                let first = def.members.first().map_or("", |m| &self.decls.sig(*m).name);
+                let union = def.name.clone();
+                let base_text = match &base.kind {
+                    ast::ExprKind::Name(n) => n.clone(),
+                    _ => "value".to_string(),
+                };
+                let help = format!(
+                    "help: match it first: `if {base_text} is {first} m {{ m.{} }}`, or a `match` with an arm per member",
+                    name.name
+                );
+                self.error(
+                    Diagnostic::error(format!("a `{union}`'s fields are read through its member"))
+                        .with_label(Label::primary(name.span, ""))
+                        .with_note(help),
+                );
+            }
             other => {
                 let mut diag =
                     Diagnostic::error(format!("`{}` has no fields", self.ty_name(other)))
@@ -1425,6 +1798,11 @@ impl FnChecker<'_> {
                             .first()
                             .map_or("", |v| v)
                     ))
+            }
+            Some(Decl::Union(id)) => {
+                Diagnostic::error(format!("union `{}` can't be constructed", callee.name))
+                    .with_label(Label::primary(callee.span, ""))
+                    .with_note(self.construct_member_help(id))
             }
             Some(Decl::Opaque(_)) => Diagnostic::error(format!(
                 "`{}` values can't be created by scripts",

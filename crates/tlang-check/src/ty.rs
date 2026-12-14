@@ -12,7 +12,7 @@ macro_rules! id {
 }
 
 id!(
-    SigId, EnumId, OpaqueId, FuncId, ExternId, ConstId, InstanceId, LocalId
+    SigId, EnumId, UnionId, OpaqueId, FuncId, ExternId, ConstId, InstanceId, LocalId
 );
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -22,6 +22,8 @@ pub enum Ty {
     Bool,
     Str,
     Enum(EnumId),
+    /// One of several sigs, told apart by `match` (`docs/syntax.md` §4.9).
+    Union(UnionId),
     Opaque(OpaqueId),
     Sig(SigId),
     List(Box<Ty>),

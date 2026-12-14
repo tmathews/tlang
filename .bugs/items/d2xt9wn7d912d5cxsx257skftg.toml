@@ -1,0 +1,81 @@
+id = "d2xt9wn7d912d5cxsx257skftg"
+kind = "todo"
+title = "Unions: a value that is one of several sigs"
+description = """
+A closed set of sigs one value can be, told apart by match. Wanted for lists of mixed things: a map's doors, spawns and enemies, or a game's entities, looped over, sorted and saved as one list.
+
+Decided with the user (2026-12-13): the keyword is `union`, after C; a union's fields are never read without a match, so every access stays static; `if t is door d` tests one member; `..other` flattens another union's members in, as sig embeds do.
+
+## Declaring
+
+```tl
+union thing { door, spawn, slime }
+union actor { ..thing, hero }
+```
+
+- Members are sigs, at least one. Another union's members come in with `..other`, flattened in place. Embedding is textual, as for sigs: it makes no relationship between the unions. A member listed twice (directly or through `..`) is an error, and a union may not embed itself, directly or through others.
+- A sig may be in any number of unions.
+- The default is the first member's default construction, as an enum's is its first variant. When that member has required fields, a union field is required too.
+- Top level only, like sig and enum. One line, like enum.
+
+## Values
+
+- A member value is the union wherever the union is expected: an annotated `var`, a field, a list or map element, an argument, a return. No conversion is written.
+- Nothing else converts: a union is never a member, and one union isn't another, even with the same members. Structural matching doesn't see through a union: a union argument doesn't satisfy a sig parameter.
+- `==` and `!=` compare references, as for sigs.
+
+## Getting the member back
+
+```tl
+match t {
+\tdoor d  { go(d.to) }
+\tslime s { s.x += s.facing }
+\tspawn   {}
+}
+
+if t is door d {
+\tgo(d.to)
+}
+```
+
+- An arm is a member's name and, optionally, a name for the value as that member. Inside the arm the name has the member's type exactly.
+- Every member needs an arm, unless a `_` arm comes last. A member in two arms is an error.
+- `if v is m n { }` runs the block when `v` is member `m`, with `n` bound to it. `n` is optional. It takes an `else`. `is` is a new keyword.
+- No fields are read or written through a union, and no methods: get the member first.
+
+## Runtime
+
+- A union value is the member's sig reference. Every sig object already carries its sig id, so there is no boxing and nothing extra in memory.
+- `match` and `is` compare the object's sig id with the members': a compare per arm, or a jump table.
+- No other operation looks at the union, so code that doesn't use unions is unchanged, and code in an arm is as static as ever.
+- A union of recursive sigs is recursive, for the cycle collector.
+
+## Saving
+
+- Text writes the member's construction: `[door(x: 1, to: "cave.map"), slime(x: 900)]`. Reading accepts any member's name where the union is expected, and anything else is an error at its line.
+- Bytes write the member's index in the union (LEB128), then its fields.
+- The schema hash covers a union's members, in order.
+
+## Reload
+
+- A union value whose sig is still a member keeps its value. One whose sig left the union takes the field's default, reported in the migration like a dropped field.
+
+## Host
+
+- `#[derive(tlang::Union)]` on a Rust enum of one-field tuple variants, each a `tlang::Sig` struct: `enum Thing { Door(Door), Slime(Slime) }` is `union thing { door, slime }`. For host data; scripts declare their own unions as usual.
+- A host struct field typed by a script's union: `#[tl(type = "[thing]")]` on a `tlang::Value` field, for data whose kinds the scripts own (PartyQuest's map things). Read with the scripts' own program.
+- Reflection: list a program's sigs (fields, types, defaults), enums (variants) and unions (members), for editors that build forms from types.
+
+## Order of work
+
+1. Syntax: lexer (`union`, `is`), parser, AST, formatter, dump, nvim syntax.
+2. Checker: declarations and flattening, assignability, match on unions, `is`, defaults, recursion marking.
+3. VM: compile match and `is` on sig ids.
+4. Serialization: text, bytes, schema hash; reload migration.
+5. Host: derive Union, typed Value fields, reflection.
+6. Reference and guide."""
+author = "Claude Opus 5.5 (agent) <noreply@anthropic.com>"
+severity = 2
+state = "open"
+created_at = "2026-12-14T00:22:10.589443590Z"
+updated_at = "2026-12-14T00:22:10.589484467Z"

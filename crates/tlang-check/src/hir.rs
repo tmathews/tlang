@@ -133,6 +133,8 @@ pub enum Pattern {
     Int(i64),
     Str(String),
     Variant(u32),
+    /// A union's member: the value is a sig of this id.
+    Sig(SigId),
 }
 
 #[derive(Clone, Debug)]
@@ -174,6 +176,8 @@ pub enum ExprKind {
     Field(Box<Expr>, u32),
     Index(Box<Expr>, Box<Expr>),
     Slice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `v is door`: whether a union's value is that member.
+    IsSig(Box<Expr>, SigId),
     /// Already reported; never reaches the VM.
     Error,
 }

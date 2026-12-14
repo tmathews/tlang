@@ -1,0 +1,5 @@
+error: a union needs at least one member
+ --> err_union_empty.tl:1:7
+  |
+1 | union nothing {}
+  |       ^^^^^^^
